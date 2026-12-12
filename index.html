@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- CSP: o script do app é liberado pelo hash (sha256). Ao alterar o script do app, recalcule o hash (ver README.md). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KFvK78xmxBZre5mX3R5tuKb9I0pvvgM8MctBfKOOg5A=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UGxTbqTDHkDyu21cHSEoXI5qC2tFdEUKDjnEt7HF3aI=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Sintonia</title>
 <meta name="description" content="Músicas gratuitas por gênero, rádios ao vivo e as músicas do seu aparelho.">
@@ -514,7 +514,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 
 <script>
 'use strict';
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.3.1';
 const APP_NAME = 'Sintonia';
 
 /* ========== Catálogos ========== */
@@ -559,6 +559,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('sintonia.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('sintonia.' + k, JSON.stringify(v)); } catch { toast('Sem espaço para salvar'); } },
 };
+const isRadio = t => t?.kind === 'radio';
 const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function fmt(s) {
@@ -582,15 +583,14 @@ async function getJSON(url, ms = 15000) {
 let toastT;
 function toast(m) { const e = $('toast'); e.classList.toggle('top', !!document.querySelector('.sheet.open')); e.textContent = m; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 2800); }
 const dedupe = list => { const s = new Set(); return list.filter(t => !s.has(t.id) && s.add(t.id)); };
-// Cópia "limpa" de uma faixa, sem objetos que não cabem no armazenamento
-const plain = t => ({ id: t.id, kind: t.kind, title: t.title, artist: t.artist, art: t.kind === 'local' ? '' : t.art, url: t.kind === 'local' ? '' : t.url, duration: t.duration || 0, genre: t.genre || '', source: t.source, link: t.link || '', uuid: t.uuid || '' });
 
 /* ========== Validação do que vem de fora (APIs, backup, playlist compartilhada) ========== */
 // Endereços: só https (http também para links de site). Qualquer outro esquema, como javascript:, vira ''.
 const safeUrl = (u, allowHttp = false) => { const v = typeof u === 'string' ? u.trim() : ''; return (allowHttp ? /^https?:\/\//i : /^https:\/\//i).test(v) ? v : ''; };
 const str = (v, max = 300) => typeof v === 'string' ? v.slice(0, max) : typeof v === 'number' && isFinite(v) ? String(v) : '';
 const KINDS = new Set(['track', 'radio', 'local']);
-// Reconstrói uma faixa só com os campos conhecidos; devolve null se não for uma faixa válida
+// Cópia de uma faixa só com os campos conhecidos e validados, pronta para guardar; null se não for faixa.
+// Faixa do aparelho guarda só a referência (o arquivo fica no IndexedDB).
 function cleanTrack(t) {
   if (!t || typeof t !== 'object' || Array.isArray(t)) return null;
   const id = str(t.id, 600), kind = KINDS.has(t.kind) ? t.kind : 'track';
@@ -702,7 +702,7 @@ const mapRadio = s => ({
   artist: [s.state, s.country].filter(Boolean).join(' · ') || 'Rádio ao vivo',
   art: safeUrl(s.favicon), url: safeUrl(s.url_resolved) || safeUrl(s.url),
   duration: 0, genre: (s.tags || '').split(',').slice(0, 2).join(', '), source: 'Rádio',
-  link: safeUrl(s.homepage, true), bitrate: s.bitrate,
+  link: safeUrl(s.homepage, true),
 });
 // Só rádios em https (o app é https) e, fora do iPhone, sem HLS
 const okRadio = s => /^https:/.test(s.url_resolved || s.url || '') && (isIOS || !s.hls) && s.lastcheckok !== 0;
@@ -808,16 +808,17 @@ const lib = {
   hist: cleanHist(store.get('hist', [])).slice(0, 300),
   save() { store.set('favs', this.favs); store.set('pls', this.pls); store.set('hist', this.hist); },
 };
+function clearHistory() { lib.hist = []; lib.save(); renderHome(); renderBib(); toast('Histórico apagado'); }
 const isFav = t => !!t && lib.favs.some(f => f.id === t.id);
 function toggleFav(t) {
   if (!t) return;
   if (isFav(t)) { lib.favs = lib.favs.filter(f => f.id !== t.id); toast('Removido dos favoritos'); }
-  else { lib.favs.unshift(plain(t)); toast('Adicionado aos favoritos'); }
+  else { lib.favs.unshift(cleanTrack(t)); toast('Adicionado aos favoritos'); }
   lib.save(); refreshFavIcons(); renderHome(); if (bibView.name === 'favoritos' || bibView.name === 'home') renderBib();
 }
 function addHistory(t) {
   lib.hist = lib.hist.filter(h => !(h.t.id === t.id && Date.now() - h.at < 30 * 60e3));
-  lib.hist.unshift({ t: plain(t), at: Date.now() });
+  lib.hist.unshift({ t: cleanTrack(t), at: Date.now() });
   lib.hist = lib.hist.slice(0, 300); lib.save();
 }
 // Faixas locais guardadas em favoritos/playlists são religadas ao arquivo do aparelho
@@ -886,6 +887,11 @@ function playList(list, i, ctx = null, label = '') {
   if (S.shuffle) shuffleRest();
   start();
 }
+// Toca t junto com os itens do mesmo tipo da lista: rádios com rádios, músicas com músicas
+function playSameKind(list, t, label = '') {
+  const same = list.filter(x => isRadio(x) === isRadio(t));
+  playList(same, same.indexOf(t), null, label);
+}
 function shuffleRest() {
   const rest = S.queue.splice(S.idx + 1); S.queue.push(...shuffleArr(rest));
 }
@@ -901,14 +907,14 @@ async function start(pos = 0) {
     src = S.objUrl = URL.createObjectURL(e.rec.file);
   }
   S.failed = false;
-  if (t.kind === 'radio' && S.sleep.mode === 'end') { stopSleep(false); toast('Timer “fim da música” desligado: rádio ao vivo não tem fim'); }
+  if (isRadio(t) && S.sleep.mode === 'end') { stopSleep(false); toast('Timer “fim da música” desligado: rádio ao vivo não tem fim'); }
   audio.src = src; audio.volume = 1;
-  if (pos > 0 && t.kind !== 'radio') {
+  if (pos > 0 && !isRadio(t)) {
     audio.currentTime = pos;
     audio.addEventListener('loadedmetadata', () => { if (cur() === t && audio.currentTime < 1) audio.currentTime = pos; }, { once: true });
   }
   updateNow(); renderQueue(); addHistory(t);
-  if (t.kind === 'radio') radioClick(t);
+  if (isRadio(t)) radioClick(t);
   try { await audio.play(); } catch (e) { if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') onError(); }
   maybeRefill();
 }
@@ -921,7 +927,7 @@ function togglePlay() {
 
 async function next(auto = false) {
   if (!S.queue.length) return;
-  if (auto && S.repeat === 'one' && cur()?.kind !== 'radio') { audio.currentTime = 0; return audio.play().catch(() => {}); }
+  if (auto && S.repeat === 'one' && !isRadio(cur())) { audio.currentTime = 0; return audio.play().catch(() => {}); }
   if (S.idx < S.queue.length - 1) { S.idx++; return start(); }
   if (S.ctx && S.infinite) { await refill(); if (S.idx < S.queue.length - 1) { S.idx++; return start(); } }
   if (S.repeat === 'all' || !auto) { S.idx = 0; return start(); }
@@ -929,7 +935,7 @@ async function next(auto = false) {
 }
 function prev() {
   if (S.pending && S.pending.pos > 4) { S.pending.pos = 0; savePos(true); return updateProgress(); }
-  if (audio.currentTime > 4 && cur()?.kind !== 'radio') { audio.currentTime = 0; return; }
+  if (audio.currentTime > 4 && !isRadio(cur())) { audio.currentTime = 0; return; }
   if (S.idx > 0) { S.idx--; start(); } else { audio.currentTime = 0; }
 }
 
@@ -951,9 +957,9 @@ function onError() {
   // O play() recusado e o evento 'error' chegam juntos na mesma falha: reagir só uma vez
   if (S.failed) return; S.failed = true;
   S.errors++;
-  toast(t.kind === 'radio' ? 'Esta rádio não está respondendo' : 'Não foi possível tocar esta música; pulando…');
+  toast(isRadio(t) ? 'Esta rádio não está respondendo' : 'Não foi possível tocar esta música; pulando…');
   if (S.errors > 6) { S.errors = 0; audio.pause(); return toast('Muitas falhas seguidas. Verifique a internet.'); }
-  if (t.kind === 'radio') { updateNow(); return; }
+  if (isRadio(t)) { updateNow(); return; }
   setTimeout(() => next(true), 700);
 }
 
@@ -987,14 +993,14 @@ function saveSession() {
   if (!S.queue.length || S.idx < 0) { store.set('sessao', null); store.set('sessaoPos', null); return; }
   const from = Math.max(0, S.idx - SESSION_BEFORE);
   const ctx = S.ctx?.type === 'genre' ? { type: 'genre', gid: S.ctx.g.id, page: S.ctx.page } : null;
-  store.set('sessao', { v: 1, queue: S.queue.slice(from, S.idx + 1 + SESSION_AFTER).map(plain), idx: S.idx - from, ctx, label: S.ctxLabel, at: Date.now() });
+  store.set('sessao', { v: 1, queue: S.queue.slice(from, S.idx + 1 + SESSION_AFTER).map(cleanTrack), idx: S.idx - from, ctx, label: S.ctxLabel, at: Date.now() });
 }
 let lastPosSave = 0;
 function savePos(force = false) {
   const t = cur(); if (!t) return;
   if (!force && Date.now() - lastPosSave < 5000) return;
   lastPosSave = Date.now();
-  const pos = S.pending ? S.pending.pos : t.kind === 'radio' ? 0 : audio.currentTime;
+  const pos = S.pending ? S.pending.pos : isRadio(t) ? 0 : audio.currentTime;
   store.set('sessaoPos', { id: t.id, pos: isFinite(pos) ? Math.floor(pos) : 0 });
 }
 audio.addEventListener('timeupdate', () => { if (!audio.paused) savePos(); });
@@ -1017,7 +1023,7 @@ function restoreSession() {
   S.ctx = g ? { type: 'genre', g, page: Number.isInteger(ss.ctx.page) ? ss.ctx.page : 0 } : null;
   S.ctxLabel = str(ss.label, 160);
   const sp = store.get('sessaoPos', null);
-  const pos = sp && sp.id === q[idx].id && q[idx].kind !== 'radio' ? Math.max(0, Number(sp.pos) || 0) : 0;
+  const pos = sp && sp.id === q[idx].id && !isRadio(q[idx]) ? Math.max(0, Number(sp.pos) || 0) : 0;
   S.pending = { pos };
   updateNow(); renderQueue();
   toast(pos > 5 ? `Toque ▶ para continuar de ${fmt(pos)}` : 'Toque ▶ para continuar de onde parou');
@@ -1053,20 +1059,20 @@ function updateTimerUI() {
 function timerMenu() {
   openMenu(null, [
     ...[15, 30, 45, 60].map(m => [`${m} minutos`, 'moon', () => setSleep(m)]),
-    ...(cur()?.kind === 'radio' ? [] : [['Fim da música', 'moon', () => setSleep('end')]]),
+    ...(isRadio(cur()) ? [] : [['Fim da música', 'moon', () => setSleep('end')]]),
     ...(S.sleep.mode ? [['Desligar timer', 'close', () => setSleep(null)]] : []),
   ], 'Timer para dormir');
 }
 
 /* ========== Interface: tocando agora ========== */
-function setArt(el, t, size) {
+function setArt(el, t) {
   const url = t?.art;
   el.style.backgroundImage = url ? `url("${url.replace(/"/g, '%22')}")` : '';
-  el.innerHTML = url ? '' : ic(t?.kind === 'radio' ? 'radio' : 'note');
+  el.innerHTML = url ? '' : ic(isRadio(t) ? 'radio' : 'note');
 }
 function sub(t) {
   if (!t) return '';
-  if (t.kind === 'radio') return `<span class="badge live">AO VIVO</span>${esc(t.artist)}`;
+  if (isRadio(t)) return `<span class="badge live">AO VIVO</span>${esc(t.artist)}`;
   return esc(t.artist) + (t.source && t.kind !== 'local' ? ` · ${esc(t.source)}` : t.kind === 'local' ? ' · no aparelho' : '');
 }
 function updateNow() {
@@ -1078,8 +1084,8 @@ function updateNow() {
   $('npTitle').textContent = t.title; $('npArtist').textContent = t.artist;
   const link = safeUrl(t.link, true);
   $('npSrc').innerHTML = (t.genre ? esc(t.genre) + ' · ' : '') + esc(t.source || '') + (link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener noreferrer">abrir na fonte</a>` : '');
-  $('npCtx').textContent = S.ctxLabel || (t.kind === 'radio' ? 'Rádio ao vivo' : 'Tocando agora');
-  const live = t.kind === 'radio';
+  $('npCtx').textContent = S.ctxLabel || (isRadio(t) ? 'Rádio ao vivo' : 'Tocando agora');
+  const live = isRadio(t);
   $('npSeekBox').hidden = live; $('npLiveBox').hidden = !live;
   refreshFavIcons(); updatePlayIcons(); updateModeIcons(); updateProgress();
   document.title = `${t.title} · Sintonia`;
@@ -1106,7 +1112,7 @@ function updateProgress() {
   const pend = S.pending && cur();
   const d = pend ? (cur().duration || NaN) : audio.duration, c = pend ? S.pending.pos : audio.currentTime;
   const pct = isFinite(d) && d > 0 ? c / d : 0;
-  $('miniBar').style.width = (cur()?.kind === 'radio' ? 100 : pct * 100) + '%';
+  $('miniBar').style.width = (isRadio(cur()) ? 100 : pct * 100) + '%';
   if (!seeking) $('npSeek').value = Math.round(pct * 1000);
   $('npCur').textContent = fmt(c); $('npDur').textContent = fmt(isFinite(d) ? d : cur()?.duration || 0);
   if ('mediaSession' in navigator && isFinite(d) && d > 0) { try { navigator.mediaSession.setPositionState({ duration: d, position: Math.min(c, d), playbackRate: 1 }); } catch {} }
@@ -1119,7 +1125,6 @@ function refreshFavIcons() {
 
 const np = $('np'), qs = $('queue');
 function openNP() { if (!cur()) return; np.classList.add('open'); history.pushState({ sheet: 'np' }, ''); }
-function closeSheets() { qs.classList.remove('open'); np.classList.remove('open'); }
 let afterMenu = null;
 addEventListener('popstate', () => {
   if ($('menu').classList.contains('open')) { closeMenu(); const fn = afterMenu; afterMenu = null; if (fn) setTimeout(fn, 30); }
@@ -1165,12 +1170,13 @@ addEventListener('keydown', e => {
 /* ========== Linhas de lista ========== */
 // Cada lista guarda seu array; o clique usa o índice
 const LISTS = new Map();
+// Capa como fundo do quadrinho; sem capa, o ícone de rádio ou de nota
+const artHTML = r => r.art ? `<div class="art" style="background-image:url('${esc(r.art).replace(/'/g, '%27')}')"></div>` : `<div class="art">${ic(isRadio(r) ? 'radio' : 'note')}</div>`;
 function rowHTML(t, i, opts = {}) {
   const r = resolve(t);
-  const art = r.art ? ` style="background-image:url('${esc(r.art).replace(/'/g, '%27')}')"` : '';
   return `<li class="row${r.missing ? ' off' : ''}${cur()?.id === t.id ? ' now' : ''}" data-i="${i}" data-id="${esc(t.id)}">
     ${opts.drag ? `<span class="ib drag" data-drag aria-label="Arrastar">${ic('drag')}</span>` : ''}
-    <div class="art"${art}>${r.art ? '' : ic(t.kind === 'radio' ? 'radio' : 'note')}</div>
+    ${artHTML(r)}
     <div class="info" data-act="play"><div class="t">${esc(t.title)}</div><div class="s">${opts.when ? `<span class="badge">${opts.when}</span>` : ''}${r.missing ? 'arquivo não está neste aparelho' : sub(t)}</div></div>
     ${opts.noFav ? '' : `<button class="ib" data-fav="${esc(t.id)}" data-act="fav" aria-label="Favoritar">${ic(isFav(t) ? 'heartf' : 'heart')}</button>`}
     <button class="ib" data-act="more" aria-label="Mais opções">${ic('more')}</button>
@@ -1192,7 +1198,7 @@ document.addEventListener('click', e => {
   else if (act === 'more') trackMenu(t, { list: ul.dataset.list, i });
   else if (act === 'play') {
     if (L.opts.onPlay) return L.opts.onPlay(i);
-    if (t.kind === 'radio' || L.opts.single) playList([t], 0, null, L.opts.label || '');
+    if (isRadio(t) || L.opts.single) playList([t], 0, null, L.opts.label || '');
     else playList(L.items, i, null, L.opts.label || '');
   }
 });
@@ -1218,9 +1224,9 @@ function trackMenu(t, ctx = {}) {
   const items = [];
   if (!ctx.inNP) { items.push(['Tocar a seguir', 'plnext', () => playNext(t)]); items.push(['Adicionar à fila', 'queue', () => addToQueue(t)]); }
   items.push([isFav(t) ? 'Tirar dos favoritos' : 'Favoritar', isFav(t) ? 'heartf' : 'heart', () => toggleFav(t)]);
-  if (t.kind !== 'radio') items.push(['Adicionar à playlist', 'list', () => playlistPicker(t)]);
+  if (!isRadio(t)) items.push(['Adicionar à playlist', 'list', () => playlistPicker(t)]);
   const link = safeUrl(t.link, true);
-  if (link) items.push([t.kind === 'radio' ? 'Abrir site da rádio' : 'Abrir na fonte', 'open', () => window.open(link, '_blank', 'noopener,noreferrer')]);
+  if (link) items.push([isRadio(t) ? 'Abrir site da rádio' : 'Abrir na fonte', 'open', () => window.open(link, '_blank', 'noopener,noreferrer')]);
   if (ctx.list?.startsWith('pl:')) items.push(['Remover da playlist', 'trash', () => plRemove(ctx.list.slice(3), ctx.i), 'danger']);
   if (ctx.list === 'queue') items.push(['Remover da fila', 'trash', () => qRemove(ctx.i), 'danger']);
   if (ctx.list === 'hist') items.push(['Apagar do histórico', 'trash', () => { lib.hist.splice(ctx.i, 1); lib.save(); renderBib(); renderHome(); }, 'danger']);
@@ -1240,7 +1246,7 @@ $('askInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.prev
 async function newPlaylist(firstTrack) {
   const name = await ask('Nova playlist', '');
   if (!name) return null;
-  const p = { id: uid(), name, tracks: firstTrack ? [plain(firstTrack)] : [], created: Date.now() };
+  const p = { id: uid(), name, tracks: firstTrack ? [cleanTrack(firstTrack)] : [], created: Date.now() };
   lib.pls.unshift(p); lib.save(); renderBib();
   toast(firstTrack ? `Criada “${name}” com esta música` : `Playlist “${name}” criada`);
   return p;
@@ -1250,7 +1256,7 @@ function playlistPicker(t) {
     ['Nova playlist…', 'plus', () => newPlaylist(t)],
     ...lib.pls.map(p => [`${p.name} (${p.tracks.length})`, 'list', () => {
       if (p.tracks.some(x => x.id === t.id)) return toast('Já está nessa playlist');
-      p.tracks.push(plain(t)); lib.save(); renderBib(); toast(`Adicionada a “${p.name}”`);
+      p.tracks.push(cleanTrack(t)); lib.save(); renderBib(); toast(`Adicionada a “${p.name}”`);
     }]),
   ]);
 }
@@ -1272,9 +1278,8 @@ async function shareOrDownload(obj, filename, title) {
   toast('Arquivo salvo em Downloads');
 }
 const stamp = () => new Date().toISOString().slice(0, 10);
-function exportBackup(share) {
+function exportBackup() {
   const data = { app: 'sintonia', type: 'backup', version: 1, exported: new Date().toISOString(), favs: lib.favs, pls: lib.pls, hist: lib.hist, settings: { src: S.src, shuffle: S.shuffle, repeat: S.repeat, infinite: S.infinite } };
-  if (share) return shareOrDownload(data, `sintonia-backup-${stamp()}.json`, 'Backup do Sintonia');
   shareOrDownload(data, `sintonia-backup-${stamp()}.json`, 'Backup do Sintonia');
 }
 function sharePlaylist(p) {
@@ -1323,10 +1328,15 @@ function setTab(n) {
   if (n === 'buscar' && !$('q').value.trim()) runSearch();
   if (n === 'buscar') setTimeout(() => !$('q').value && matchMedia('(hover: hover)').matches && $('q').focus(), 50);
 }
-document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { if (tab === b.dataset.tab && n2(b)) return; setTab(b.dataset.tab); });
-function n2(b) { if (b.dataset.tab === 'bib' && bibView.name !== 'home') { bibGo('home'); return true; } $('v-' + b.dataset.tab).scrollTo({ top: 0, behavior: 'smooth' }); return true; }
+// Tocar na aba que já está aberta volta ao topo (na Biblioteca, à tela inicial dela)
+function reselectTab(n) {
+  if (n === 'bib' && bibView.name !== 'home') bibGo('home');
+  else $('v-' + n).scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => tab === b.dataset.tab ? reselectTab(tab) : setTab(b.dataset.tab));
 
 /* ========== Início ========== */
+const TILES = {}; // listas mostradas em quadros na Início (recentes e favoritos); o clique usa o índice
 function renderHome() {
   const h = new Date().getHours();
   $('hello').textContent = h < 5 ? 'Boa madrugada' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
@@ -1342,29 +1352,27 @@ function renderHome() {
   $('favRow').innerHTML = fv.map((t, i) => tileHTML(t, i, 'fav')).join('');
   TILES.fav = fv;
 }
-const TILES = {};
 function tileHTML(t, i, key) {
-  const r = resolve(t);
-  const art = r.art ? ` style="background-image:url('${esc(r.art).replace(/'/g, '%27')}')"` : '';
-  return `<button class="tile" data-tile="${key}" data-i="${i}"><div class="art"${art}>${r.art ? '' : ic(t.kind === 'radio' ? 'radio' : 'note')}</div><b>${esc(t.title)}</b><span>${t.kind === 'radio' ? 'Rádio ao vivo' : esc(t.artist)}</span></button>`;
+  return `<button class="tile" data-tile="${key}" data-i="${i}">${artHTML(resolve(t))}<b>${esc(t.title)}</b><span>${isRadio(t) ? 'Rádio ao vivo' : esc(t.artist)}</span></button>`;
 }
 document.addEventListener('click', e => {
   const tl = e.target.closest('[data-tile]');
-  if (tl) { const list = TILES[tl.dataset.tile]; const t = list[+tl.dataset.i]; if (t.kind === 'radio') playList([t], 0); else playList(list.filter(x => x.kind !== 'radio'), list.filter(x => x.kind !== 'radio').indexOf(t)); return; }
+  if (tl) { const list = TILES[tl.dataset.tile]; const t = list[+tl.dataset.i]; if (isRadio(t)) playList([t], 0); else playSameKind(list, t); return; }
   const g = e.target.closest('[data-g]'); if (g) return startGenre(GENRES.find(x => x.id === g.dataset.g));
   const s = e.target.closest('[data-src]'); if (s) { S.src = s.dataset.src; store.set('src', S.src); renderHome(); toast(SOURCES.find(x => x[0] === S.src)[1]); return; }
   const go = e.target.closest('[data-go]'); if (go) { setTab('bib'); bibGo(go.dataset.go); }
 });
 
 /* ========== Buscar ========== */
-let searchTab = 'musicas', lastQ = '', searchCache = {};
+let searchTab = 'musicas', searchCache = {};
 $('searchTabs').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (!b) return; searchTab = b.dataset.st; document.querySelectorAll('#searchTabs .chip').forEach(c => c.classList.toggle('on', c === b)); runSearch(); });
 $('searchForm').onsubmit = e => { e.preventDefault(); searchCache = {}; addRecentQ($('q').value); runSearch(); $('q').blur(); };
 $('q').addEventListener('input', () => { if (!$('q').value.trim()) runSearch(); });
 
 /* Buscas recentes: só no aparelho, nunca vão no backup */
 const RECENT_MAX = 10;
-let recentQ = (Array.isArray(store.get('buscas', [])) ? store.get('buscas', []) : []).filter(x => typeof x === 'string' && x.trim()).map(x => x.slice(0, 100)).slice(0, RECENT_MAX);
+const savedQ = store.get('buscas', []);
+let recentQ = (Array.isArray(savedQ) ? savedQ : []).filter(x => typeof x === 'string' && x.trim()).map(x => x.slice(0, 100)).slice(0, RECENT_MAX);
 function addRecentQ(q) {
   q = String(q || '').trim().slice(0, 100); if (!q) return;
   recentQ = [q, ...recentQ.filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, RECENT_MAX);
@@ -1463,7 +1471,7 @@ function renderBib() {
     const nTracks = lib.pls.reduce((a, p) => a + p.tracks.length, 0);
     w.innerHTML = `<h1>Biblioteca</h1>
       <div class="stats">
-        <button class="stat" data-bib="favoritos"><span class="n">${lib.favs.length}</span><span class="l">Favoritos</span><span class="d">${pl(lib.favs.filter(f => f.kind === 'radio').length, 'rádio', 'rádios')} · ${pl(lib.favs.filter(f => f.kind !== 'radio').length, 'música', 'músicas')}</span></button>
+        <button class="stat" data-bib="favoritos"><span class="n">${lib.favs.length}</span><span class="l">Favoritos</span><span class="d">${pl(lib.favs.filter(isRadio).length, 'rádio', 'rádios')} · ${pl(lib.favs.filter(f => !isRadio(f)).length, 'música', 'músicas')}</span></button>
         <button class="stat" data-bib="playlists"><span class="n">${lib.pls.length}</span><span class="l">Playlists</span><span class="d">${pl(nTracks, 'música', 'músicas')} no total</span></button>
         <button class="stat" data-bib="historico"><span class="n">${lib.hist.length}</span><span class="l">Histórico</span><span class="d">últimas reproduções</span></button>
         <button class="stat" data-bib="locais"><span class="n">${local.list.length}</span><span class="l">Minhas músicas</span><span class="d">${local.busy ? 'adicionando…' : 'guardadas no aparelho'}</span></button>
@@ -1472,18 +1480,18 @@ function renderBib() {
       <ul class="list" id="plList">${lib.pls.length ? lib.pls.map(p => plRow(p)).join('') : `<li class="empty">${ic('list')}Nenhuma playlist ainda.<br>Crie uma aqui ou pelo ⋮ de qualquer música.</li>`}</ul>
       <h2>Backup</h2>
       <p class="muted small" style="margin-top:-4px">Leve favoritos, playlists e histórico para outro aparelho.</p>
-      <div class="btnrow"><button class="btn ghost" data-bib="export">${'Exportar'}</button><button class="btn ghost" data-bib="import">Importar</button></div>`;
+      <div class="btnrow"><button class="btn ghost" data-bib="export">Exportar</button><button class="btn ghost" data-bib="import">Importar</button></div>`;
     return;
   }
   if (v === 'favoritos') {
     const f = bibView.arg || 'all';
-    const items = lib.favs.filter(x => f === 'all' || (f === 'radio' ? x.kind === 'radio' : x.kind !== 'radio'));
+    const items = lib.favs.filter(x => f === 'all' || (f === 'radio' ? isRadio(x) : !isRadio(x)));
     w.innerHTML = `${back}<h1>Favoritos</h1>
       <div class="chips"><button class="chip${f === 'all' ? ' on' : ''}" data-favf="all">Tudo (${lib.favs.length})</button><button class="chip${f === 'track' ? ' on' : ''}" data-favf="track">Músicas</button><button class="chip${f === 'radio' ? ' on' : ''}" data-favf="radio">Rádios</button></div>
-      ${items.some(x => x.kind !== 'radio') ? `<div class="btnrow"><button class="btn" data-bib="playfavs">${'Tocar músicas'}</button><button class="btn ghost" data-bib="shufavs">Aleatório</button></div>` : ''}
+      ${items.some(x => !isRadio(x)) ? `<div class="btnrow"><button class="btn" data-bib="playfavs">Tocar músicas</button><button class="btn ghost" data-bib="shufavs">Aleatório</button></div>` : ''}
       <ul class="list" id="favList"></ul>`;
     if (!items.length) $('favList').innerHTML = `<li class="empty">${ic('heart')}Toque no coração de uma música ou rádio para guardar aqui.</li>`;
-    else fillList($('favList'), 'favs', items, { onPlay: i => { const t = items[i]; if (t.kind === 'radio') playList(items.filter(x => x.kind === 'radio'), items.filter(x => x.kind === 'radio').indexOf(t), null, 'Rádios favoritas'); else { const m = items.filter(x => x.kind !== 'radio'); playList(m, m.indexOf(t), null, 'Favoritos'); } } });
+    else fillList($('favList'), 'favs', items, { onPlay: i => playSameKind(items, items[i], isRadio(items[i]) ? 'Rádios favoritas' : 'Favoritos') });
     return;
   }
   if (v === 'playlists') {
@@ -1497,7 +1505,7 @@ function renderBib() {
     w.innerHTML = `<button class="back" data-bib="playlists">${ic('back')}Playlists</button>
       <div class="plhead"><div class="art">${ic('list')}</div><div style="min-width:0"><h1>${esc(p.name)}</h1><div class="muted small">${pl(p.tracks.length, 'música', 'músicas')}${dur ? ' · ' + fmt(dur) : ''}</div></div></div>
       <div class="btnrow">
-        <button class="btn" data-pl="play" ${p.tracks.length ? '' : 'disabled'}>${'Tocar'}</button>
+        <button class="btn" data-pl="play" ${p.tracks.length ? '' : 'disabled'}>Tocar</button>
         <button class="btn ghost" data-pl="shuffle" ${p.tracks.length ? '' : 'disabled'}>Aleatório</button>
         <button class="btn ghost" data-pl="share">Compartilhar</button>
         <button class="btn ghost" data-pl="rename">Renomear</button>
@@ -1545,12 +1553,12 @@ $('v-bib').addEventListener('click', async e => {
   }
   const b = e.target.closest('[data-bib]'); if (!b) return;
   const a = b.dataset.bib;
-  const music = () => lib.favs.filter(x => x.kind !== 'radio');
+  const music = () => lib.favs.filter(x => !isRadio(x));
   switch (a) {
     case 'newpl': { const p = await newPlaylist(); if (p) bibGo('pl', p.id); break; }
     case 'export': exportBackup(); break;
     case 'import': $('pickBackup').click(); break;
-    case 'clearhist': lib.hist = []; lib.save(); renderBib(); renderHome(); toast('Histórico apagado'); break;
+    case 'clearhist': clearHistory(); break;
     case 'addfiles': $('pickFiles').click(); break;
     case 'adddir': $('pickDir').click(); break;
     case 'playlocal': playList(local.list, 0, null, 'Minhas músicas'); break;
@@ -1626,7 +1634,7 @@ function openHelp(sec) {
 $('helpBtn').onclick = () => openHelp();
 $('helpClose').onclick = () => $('help').close();
 $('help').addEventListener('click', e => { if (e.target === $('help')) $('help').close(); });
-$('clearHist').onclick = () => { lib.hist = []; lib.save(); renderHome(); renderBib(); toast('Histórico apagado'); };
+$('clearHist').onclick = clearHistory;
 async function doInstall() {
   if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); if (r?.outcome === 'accepted') { installEvt = null; $('installBtn').hidden = true; } }
   else if ($('help').open) { document.querySelectorAll('#help details').forEach(d => d.open = d.id === 'h-instalar'); toast(isIOS ? 'No Safari: Compartilhar › Adicionar à Tela de Início' : 'Use o menu do navegador › Instalar app'); }
@@ -1643,7 +1651,7 @@ $('helpShare').onclick = async () => {
 };
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e)));
 
-/* ========== Início ========== */
+/* ========== Inicialização ========== */
 (async () => {
   renderHome(); renderRadioFilters(); updateModeIcons(); updateTimerUI();
   await loadLocal();
