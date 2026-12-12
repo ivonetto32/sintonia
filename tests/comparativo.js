@@ -87,6 +87,17 @@ const limpa=x=>JSON.parse(JSON.stringify(x).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g,
   {const x=await abrir("guardados",{repeat:"xyz",src:"outra"});const p=x.p;await p.click("#genreGrid .gcard");await ocioso(p);
     x.r.resultado=await p.evaluate(()=>{const antes={repeat:S.repeat,src:S.src};$("btnRepeat").click();return {antes,depois:S.repeat,titulo:$("btnRepeat").title}});
     await p.click("#npClose");await ocioso(p);x.r.inicio=await tela(p,"#v-inicio");await fim(x)}
+  /* 11. Sem espaço no aparelho: favoritar, apagar o histórico e importar; e tirar uma música do aparelho que falha */
+  {const x=await abrir("semEspaco");const p=x.p;await p.click("#genreGrid .gcard");await ocioso(p);await p.click("#npClose");await ocioso(p);
+    const toasts=[];await p.exposeFunction("__toast",t=>toasts.push(t));
+    await p.evaluate(()=>{new MutationObserver(()=>{const t=document.querySelector("#toast").textContent.trim();if(t)window.__toast(t)}).observe(document.querySelector("#toast"),{childList:true,characterData:true,subtree:true});
+      const orig=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(/^sintonia\.(favs|pls|hist)$/.test(k))throw new DOMException("cheio","QuotaExceededError");return orig.call(this,k,v)}});
+    await p.click("#miniFav");await ocioso(p);await p.evaluate(()=>clearHistory());await ocioso(p);
+    const tmp=path.join(require("os").tmpdir(),"sintonia-teste-espaco.json");fs.writeFileSync(tmp,JSON.stringify({app:"sintonia",type:"backup",version:1,favs:[],pls:[],hist:[]}));
+    await p.setInputFiles("#pickBackup",tmp);await ocioso(p);
+    await p.evaluate(()=>{const t={id:"local:teste",kind:"local",title:"Música do aparelho",artist:"Artista Exemplo",url:"",duration:60,genre:"",source:"Aparelho"};local.map.set(t.id,{t});local.list.push(t);idb.del=async()=>{throw new Error("falhou")};
+      trackMenu(t,{list:"locais"})});await p.click("#menuBox .item.danger");await ocioso(p);
+    x.r.avisos=toasts;x.r.locais=await p.evaluate(()=>local.list.map(t=>t.id));await fim(x)}
   fs.writeFileSync(SAIDA,JSON.stringify(res,null,1));await b.close();srv.close();
   for(const [k,v] of Object.entries(res))console.log(k,"erros:",v.erros.length,v.erros.slice(0,2).join(" | ").slice(0,300));
 })();

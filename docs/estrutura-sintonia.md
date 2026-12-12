@@ -25,7 +25,6 @@ Teste comparativo (`tests/comparativo.js`): roda o mesmo roteiro em duas versõe
 
 ## Perguntas ao usuário [uso]
 
-- Avisos que somem: quando a gravação falha, o aviso "sem espaço" é trocado logo pela mensagem de sucesso (apagar histórico, nova playlist, adicionar à playlist, tirar da playlist, importar); tirar uma música do aparelho diz "Removida do app" mesmo se a exclusão falhar.
 - Rádio tocada sozinha ou com as outras: sozinha pela lista geral e pelos quadros da Início; com as outras rádios na aba Rádios; com as outras favoritas nos Favoritos.
 - A Ajuda (Para quem publica) diz só "aumente VERSAO no sw.js".
 
@@ -50,3 +49,8 @@ Teste comparativo (`tests/comparativo.js`): roda o mesmo roteiro em duas versõe
 - Num lugar só: `HIST_MAX`, `usaAudius`/`usaIA`, `RADIOS_POR_PAGINA`, `SEM_ARTISTA`, plurais com `pl()`; sem os parâmetros que ninguém passava.
 - `ferramentas/versao.js`: troca a versão nos dois arquivos, recalcula o hash da CSP e confere o endereço da jsmediatags. README atualizado.
 - `tests/comparativo.js`: 10 cenários. Nos 5 cenários de uso comum, a versão nova dá o mesmo resultado que a 1.3.1; nos 5 de defeito, só muda o que foi corrigido. Estável em várias rodadas.
+
+12/12/2026 — decisão do usuário: quando a gravação falha, aparece só o aviso de falha, versão 1.3.3.
+- `store.set` e `lib.save` dizem se gravaram; a mensagem de sucesso (favoritar, apagar o histórico, criar e apagar playlist, adicionar e tirar da playlist, importar) só aparece quando gravou. O aviso passa a ser "Não foi possível salvar: sem espaço no aparelho."
+- `removeLocal` diz se tirou: se a exclusão no aparelho falha, a música continua na lista e o aviso é "Não foi possível remover a música do aparelho. Tente de novo."
+- Teste comparativo, cenário 11 (sem espaço no aparelho): antes, "Histórico apagado", "Importado…" e "Removida do app" cobriam a falha; agora só aparecem os avisos de falha. Os outros 10 cenários continuam iguais.
