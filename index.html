@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- CSP: o script do app é liberado pelo hash (sha256). Ao alterar o script do app, recalcule o hash (ver README.md). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-rMvWBJ662cpowk9pE/c6ZBaT1lmQntzHW03YwoTTFIg=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-RvjKZRa7l3hNBWn9emZAPMF6CF7ADNDlgmBQPPUs2T4=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Sintonia</title>
 <meta name="description" content="Músicas gratuitas por gênero, rádios ao vivo e as músicas do seu aparelho.">
@@ -514,7 +514,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 
 <script>
 'use strict';
-const APP_VERSION = '1.3.3';
+const APP_VERSION = '1.3.4';
 const APP_NAME = 'Sintonia';
 
 /* ========== Catálogos ========== */
@@ -1220,7 +1220,9 @@ document.addEventListener('click', e => {
   else if (act === 'more') trackMenu(t, { list: ul.dataset.list, i });
   else if (act === 'play') {
     if (L.opts.onPlay) return L.opts.onPlay(i);
-    if (isRadio(t) || L.opts.single) playList([t], 0, null, L.opts.label || '');
+    // Rádio toca com as outras rádios da mesma lista; música, com a lista toda (ou sozinha, no histórico)
+    if (isRadio(t)) playSameKind(L.items, t, L.opts.label || '');
+    else if (L.opts.single) playList([t], 0, null, L.opts.label || '');
     else playList(L.items, i, null, L.opts.label || '');
   }
 });
@@ -1379,7 +1381,7 @@ function tileHTML(t, i, key) {
 }
 document.addEventListener('click', e => {
   const tl = e.target.closest('[data-tile]');
-  if (tl) { const list = TILES[tl.dataset.tile]; const t = list[+tl.dataset.i]; if (isRadio(t)) playList([t], 0); else playSameKind(list, t); return; }
+  if (tl) { const list = TILES[tl.dataset.tile]; const t = list[+tl.dataset.i]; playSameKind(list, t); return; }
   const g = e.target.closest('[data-g]'); if (g) return startGenre(GENRES.find(x => x.id === g.dataset.g));
   const s = e.target.closest('[data-src]'); if (s) { S.src = s.dataset.src; store.set('src', S.src); renderHome(); toast(SOURCES.find(x => x[0] === S.src)[1]); return; }
   const go = e.target.closest('[data-go]'); if (go) { setTab('bib'); bibGo(go.dataset.go); }
