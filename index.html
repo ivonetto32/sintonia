@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- CSP: o script do app é liberado pelo hash (sha256). Ao alterar o script do app, recalcule o hash (ver README.md). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zwYkQ3yIzQM0eQob75cwA/HcL1KA0Q9ZBNj33HtDIdY=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KFvK78xmxBZre5mX3R5tuKb9I0pvvgM8MctBfKOOg5A=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Sintonia</title>
 <meta name="description" content="Músicas gratuitas por gênero, rádios ao vivo e as músicas do seu aparelho.">
@@ -102,6 +102,11 @@ h2 .link { font-size: 13px; color: var(--accent); font-weight: 650; }
 .badge { font-size: 11px; font-weight: 750; padding: 1px 6px; border-radius: 6px; background: var(--panel-2); color: var(--muted); margin-right: 4px; }
 .badge.live { background: var(--live); color: #fff; }
 .empty { text-align: center; padding: 34px 10px; color: var(--muted); }
+.recentq { margin-top: 18px; }
+.recentq h2 { margin-top: 0; }
+.recentq .chips { flex-wrap: wrap; overflow: visible; }
+.recentq .chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.recentq .chip svg { width: 16px; height: 16px; opacity: .6; }
 .empty svg { width: 42px; height: 42px; opacity: .5; display: block; margin: 0 auto 8px; }
 .loading { text-align: center; padding: 24px; color: var(--muted); }
 .spin { display: inline-block; width: 18px; height: 18px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: s 0.8s linear infinite; vertical-align: -4px; margin-right: 8px; }
@@ -451,6 +456,12 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
         <li><b>Aleatório</b> embaralha o que vem a seguir. <b>Repetir</b> alterna entre: não repetir, repetir a fila e repetir uma música.</li>
       </ul>
     </details>
+    <details id="h-buscas"><summary>Buscas recentes</summary>
+      <p>As últimas 10 buscas aparecem na aba Buscar, para repetir com um toque. Ficam só neste aparelho e não vão no backup. Para apagar, toque em <b>Limpar</b>.</p>
+    </details>
+    <details id="h-continuar"><summary>Continuar de onde parou</summary>
+      <p>Ao fechar e abrir o app, a fila e a música que tocava voltam, paradas no ponto em que estavam. Toque em ▶ para continuar. Rádios ao vivo voltam no ponto atual da transmissão. Para voltar ao começo da música, toque em ⏮; para ouvir outra coisa, é só escolher outra música ou rádio.</p>
+    </details>
     <details id="h-timer"><summary>Timer para dormir</summary>
       <p>Em Tocando agora, toque em <b>Timer</b> e escolha 15, 30, 45 ou 60 minutos, ou <b>Fim da música</b> (esta opção não aparece em rádio ao vivo, que não tem fim). Nos últimos segundos o volume baixa aos poucos (no iPhone o som para direto, porque o iOS não deixa o app mudar o volume). A lua na barrinha indica que o timer está ligado.</p>
     </details>
@@ -503,7 +514,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 
 <script>
 'use strict';
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.3';
 const APP_NAME = 'Sintonia';
 
 /* ========== Catálogos ========== */
@@ -620,8 +631,14 @@ const mapAudius = (host, t) => ({
   source: 'Audius', link: typeof t.permalink === 'string' && t.permalink.startsWith('/') ? 'https://audius.co' + t.permalink : 'https://audius.co',
 });
 const okAudius = t => t && t.is_streamable !== false && !t.is_stream_gated && !t.is_delete;
-async function audiusByGenre(g, page) {
-  const host = await getAudiusHost();
+// Se o servidor do Audius sorteado não responder, sorteia outro e tenta mais uma vez
+async function withAudius(fn) {
+  const h1 = await getAudiusHost();
+  try { return await fn(h1); }
+  catch (e) { audiusHost = null; const h2 = await getAudiusHost(); if (h2 === h1) throw e; return fn(h2); }
+}
+const audiusByGenre = (g, page) => withAudius(host => audiusByGenreAt(host, g, page));
+async function audiusByGenreAt(host, g, page) {
   const times = ['month', 'year', 'allTime']; const time = times[page % 3]; const off = Math.floor(page / 3) * 100;
   const [a, b] = await Promise.allSettled([
     getJSON(`${host}/v1/tracks/trending?genre=${encodeURIComponent(g.audius)}&time=${time}&offset=${off}&limit=100&app_name=${APP_NAME}`),
@@ -631,11 +648,10 @@ async function audiusByGenre(g, page) {
   if (!list.length && a.status === 'rejected' && b.status === 'rejected') throw a.reason;
   return list.filter(t => okAudius(t) && (!t.genre || t.genre === g.audius)).map(t => mapAudius(host, t));
 }
-async function audiusSearch(q, page = 0) {
-  const host = await getAudiusHost();
+const audiusSearch = (q, page = 0) => withAudius(async host => {
   const j = await getJSON(`${host}/v1/tracks/search?query=${encodeURIComponent(q)}&offset=${page * 50}&limit=50&app_name=${APP_NAME}`);
   return (j.data || []).filter(okAudius).map(t => mapAudius(host, t));
-}
+});
 
 /* ========== Fonte: Internet Archive ========== */
 const IA_COLL = '(collection:netlabels OR collection:opensource_audio OR collection:audio_music)';
@@ -647,7 +663,7 @@ async function iaItems(query, page) {
 }
 async function iaExpand(doc, genreName) {
   const id = doc.identifier;
-  const meta = await getJSON(`https://archive.org/metadata/${encodeURIComponent(id)}`, 12000);
+  const meta = await getJSON(`https://archive.org/metadata/${encodeURIComponent(id)}`, 8000);
   const files = (meta.files || []).filter(f => /\.mp3$/i.test(f.name) && !/_64kb/i.test(f.name));
   const pref = files.filter(f => f.format === 'VBR MP3');
   const md = meta.metadata || {}; const one = v => Array.isArray(v) ? v[0] : v;
@@ -662,7 +678,7 @@ async function iaExpand(doc, genreName) {
   }));
 }
 async function iaFrom(query, page, gname) {
-  const docs = shuffleArr(await iaItems(query, page)).slice(0, 12);
+  const docs = shuffleArr(await iaItems(query, page)).slice(0, 8);
   const r = await Promise.allSettled(docs.map(d => iaExpand(d, gname)));
   return r.flatMap(x => x.status === 'fulfilled' ? x.value : []);
 }
@@ -811,27 +827,53 @@ const resolve = t => t.kind === 'local' ? (local.map.get(t.id)?.t || { ...t, mis
 const S = {
   queue: [], idx: -1, ctx: null, ctxLabel: '', infinite: store.get('infinite', true),
   shuffle: store.get('shuffle', false), repeat: store.get('repeat', 'off'),
-  refilling: false, errors: 0, failed: false, src: store.get('src', 'all'), objUrl: null,
+  refilling: false, errors: 0, failed: false, src: store.get('src', 'all'), objUrl: null, pending: null,
   sleep: { mode: null, end: 0 },
 };
 const cur = () => S.queue[S.idx] || null;
 
+// Resolve com a primeira fonte que trouxer músicas; as demais chegam depois por onMore(lista).
+// Rejeita só se todas falharem.
+function firstOf(tasks, onMore) {
+  return new Promise((res, rej) => {
+    let done = 0, sent = false; const errs = [];
+    tasks.forEach(p => p.then(list => {
+      if (!list.length) return;
+      if (!sent) { sent = true; res(list); } else onMore?.(list);
+    }, e => errs.push(e)).finally(() => {
+      if (++done === tasks.length && !sent) errs.length === tasks.length ? rej(errs[0]) : res([]);
+    }));
+  });
+}
+const genreTasks = (g, page) => [
+  ...(S.src !== 'ia' ? [audiusByGenre(g, page)] : []),
+  ...(S.src !== 'audius' ? [iaByGenre(g, page)] : []),
+].map(p => p.then(l => shuffleArr(dedupe(l))));
 async function loadGenre(g, page) {
-  const tasks = [];
-  if (S.src !== 'ia') tasks.push(audiusByGenre(g, page));
-  if (S.src !== 'audius') tasks.push(iaByGenre(g, page));
-  const r = await Promise.allSettled(tasks);
+  const r = await Promise.allSettled(genreTasks(g, page));
   const list = r.flatMap(x => x.status === 'fulfilled' ? x.value : []);
   if (!list.length && r.every(x => x.status === 'rejected')) throw r[0].reason;
   return shuffleArr(dedupe(list));
 }
+// Mistura músicas novas na parte da fila que ainda não tocou, sem mudar a ordem das que já estão lá
+function mixIntoQueue(more) {
+  const have = new Set(S.queue.map(t => t.id));
+  for (const t of more) {
+    if (have.has(t.id)) continue; have.add(t.id);
+    const at = S.idx + 1 + Math.floor(Math.random() * (S.queue.length - S.idx));
+    S.queue.splice(at, 0, t);
+  }
+  renderQueue();
+}
 
 async function startGenre(g) {
   toast(`Montando a rádio ${g.name}…`);
+  const ctx = { type: 'genre', g, page: 0 };
   try {
-    const list = await loadGenre(g, 0);
+    // Começa a tocar com a primeira fonte que responder; a outra entra na fila quando chegar
+    const list = await firstOf(genreTasks(g, 0), more => { if (S.ctx === ctx) mixIntoQueue(more); });
     if (!list.length) return toast('Nada encontrado agora. Tente outra fonte.');
-    playList(list, 0, { type: 'genre', g, page: 0 }, `Rádio infinita · ${g.name}`);
+    playList(list, 0, ctx, `Rádio infinita · ${g.name}`);
     openNP();
   } catch (e) { console.warn(e); toast('Sem conexão com as fontes de música'); }
 }
@@ -848,8 +890,9 @@ function shuffleRest() {
   const rest = S.queue.splice(S.idx + 1); S.queue.push(...shuffleArr(rest));
 }
 
-async function start() {
+async function start(pos = 0) {
   const t = cur(); if (!t) return;
+  S.pending = null;
   if (S.objUrl) { URL.revokeObjectURL(S.objUrl); S.objUrl = null; }
   let src = t.url;
   if (t.kind === 'local') {
@@ -860,6 +903,10 @@ async function start() {
   S.failed = false;
   if (t.kind === 'radio' && S.sleep.mode === 'end') { stopSleep(false); toast('Timer “fim da música” desligado: rádio ao vivo não tem fim'); }
   audio.src = src; audio.volume = 1;
+  if (pos > 0 && t.kind !== 'radio') {
+    audio.currentTime = pos;
+    audio.addEventListener('loadedmetadata', () => { if (cur() === t && audio.currentTime < 1) audio.currentTime = pos; }, { once: true });
+  }
   updateNow(); renderQueue(); addHistory(t);
   if (t.kind === 'radio') radioClick(t);
   try { await audio.play(); } catch (e) { if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') onError(); }
@@ -868,6 +915,7 @@ async function start() {
 
 function togglePlay() {
   if (!cur()) { const g = GENRES[Math.floor(Math.random() * GENRES.length)]; return startGenre(g); }
+  if (S.pending) return start(S.pending.pos); // continuar de onde parou
   if (audio.paused) { S.failed = false; audio.play().catch(e => { if (e.name !== 'AbortError') onError(); }); } else audio.pause();
 }
 
@@ -880,6 +928,7 @@ async function next(auto = false) {
   audio.pause(); updateNow();
 }
 function prev() {
+  if (S.pending && S.pending.pos > 4) { S.pending.pos = 0; savePos(true); return updateProgress(); }
   if (audio.currentTime > 4 && cur()?.kind !== 'radio') { audio.currentTime = 0; return; }
   if (S.idx > 0) { S.idx--; start(); } else { audio.currentTime = 0; }
 }
@@ -895,7 +944,7 @@ async function refill() {
     renderQueue();
   } catch (e) { console.warn(e); } finally { S.refilling = false; }
 }
-function maybeRefill() { if (S.infinite && S.ctx && S.queue.length - S.idx <= 4) refill(); }
+function maybeRefill() { if (S.infinite && S.ctx && S.queue.length - S.idx <= 6) refill(); }
 
 function onError() {
   const t = cur(); if (!t) return;
@@ -928,6 +977,50 @@ function addToQueue(t) {
   t = resolve(t); if (t.missing) return toast('Música não disponível neste aparelho');
   if (!cur()) return playList([t], 0);
   S.queue.push(t); renderQueue(); toast('Adicionada ao fim da fila');
+}
+
+/* ========== Continuar de onde parou ========== */
+// Fila, música atual e posição ficam no aparelho (localStorage), como favoritos e histórico.
+// Ao abrir, a música aparece pausada; só toca (e só usa a rede) quando a pessoa aperta ▶.
+const SESSION_BEFORE = 50, SESSION_AFTER = 150;
+function saveSession() {
+  if (!S.queue.length || S.idx < 0) { store.set('sessao', null); store.set('sessaoPos', null); return; }
+  const from = Math.max(0, S.idx - SESSION_BEFORE);
+  const ctx = S.ctx?.type === 'genre' ? { type: 'genre', gid: S.ctx.g.id, page: S.ctx.page } : null;
+  store.set('sessao', { v: 1, queue: S.queue.slice(from, S.idx + 1 + SESSION_AFTER).map(plain), idx: S.idx - from, ctx, label: S.ctxLabel, at: Date.now() });
+}
+let lastPosSave = 0;
+function savePos(force = false) {
+  const t = cur(); if (!t) return;
+  if (!force && Date.now() - lastPosSave < 5000) return;
+  lastPosSave = Date.now();
+  const pos = S.pending ? S.pending.pos : t.kind === 'radio' ? 0 : audio.currentTime;
+  store.set('sessaoPos', { id: t.id, pos: isFinite(pos) ? Math.floor(pos) : 0 });
+}
+audio.addEventListener('timeupdate', () => { if (!audio.paused) savePos(); });
+audio.addEventListener('pause', () => savePos(true));
+addEventListener('pagehide', () => savePos(true));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePos(true); });
+function restoreSession() {
+  const ss = store.get('sessao', null);
+  if (!ss || ss.v !== 1 || !Array.isArray(ss.queue)) return;
+  // Cada faixa validada; faixas do aparelho que não existem mais saem, e o índice é ajustado
+  let idx = Number.isInteger(ss.idx) ? ss.idx : 0; const q = [];
+  ss.queue.forEach((raw, i) => {
+    const t = cleanTrack(raw); const r = t && resolve(t);
+    if (r && !r.missing) q.push(r); else if (i < idx) idx--; else if (i === idx) idx = -1;
+  });
+  if (!q.length) return;
+  if (idx < 0 || idx >= q.length) idx = Math.min(Math.max(idx, 0), q.length - 1);
+  const g = ss.ctx?.type === 'genre' && GENRES.find(x => x.id === ss.ctx.gid);
+  S.queue = q; S.idx = idx;
+  S.ctx = g ? { type: 'genre', g, page: Number.isInteger(ss.ctx.page) ? ss.ctx.page : 0 } : null;
+  S.ctxLabel = str(ss.label, 160);
+  const sp = store.get('sessaoPos', null);
+  const pos = sp && sp.id === q[idx].id && q[idx].kind !== 'radio' ? Math.max(0, Number(sp.pos) || 0) : 0;
+  S.pending = { pos };
+  updateNow(); renderQueue();
+  toast(pos > 5 ? `Toque ▶ para continuar de ${fmt(pos)}` : 'Toque ▶ para continuar de onde parou');
 }
 
 /* ========== Timer para dormir ========== */
@@ -1010,7 +1103,8 @@ function updateModeIcons() {
 }
 let seeking = false;
 function updateProgress() {
-  const d = audio.duration, c = audio.currentTime;
+  const pend = S.pending && cur();
+  const d = pend ? (cur().duration || NaN) : audio.duration, c = pend ? S.pending.pos : audio.currentTime;
   const pct = isFinite(d) && d > 0 ? c / d : 0;
   $('miniBar').style.width = (cur()?.kind === 'radio' ? 100 : pct * 100) + '%';
   if (!seeking) $('npSeek').value = Math.round(pct * 1000);
@@ -1047,12 +1141,15 @@ $('btnQueue').onclick = () => { renderQueue(); qs.classList.add('open'); history
 $('qClose').onclick = () => history.back();
 $('qClear').onclick = () => { const t = cur(); S.queue = t ? [t] : []; S.idx = t ? 0 : -1; S.ctx = null; renderQueue(); updateModeIcons(); toast('Fila limpa (a atual continua)'); };
 const seekEl = $('npSeek');
-seekEl.addEventListener('input', () => { seeking = true; const d = audio.duration; if (isFinite(d)) $('npCur').textContent = fmt(seekEl.value / 1000 * d); });
-seekEl.addEventListener('change', () => { const d = audio.duration; if (isFinite(d)) audio.currentTime = seekEl.value / 1000 * d; seeking = false; });
+seekEl.addEventListener('input', () => { seeking = true; const d = S.pending ? cur()?.duration : audio.duration; if (isFinite(d)) $('npCur').textContent = fmt(seekEl.value / 1000 * d); });
+seekEl.addEventListener('change', () => {
+  if (S.pending && cur()?.duration) { S.pending.pos = seekEl.value / 1000 * cur().duration; seeking = false; savePos(true); return updateProgress(); }
+  const d = audio.duration; if (isFinite(d)) audio.currentTime = seekEl.value / 1000 * d; seeking = false;
+});
 
 if ('mediaSession' in navigator) {
   const ms = navigator.mediaSession;
-  ms.setActionHandler('play', () => audio.play());
+  ms.setActionHandler('play', () => { if (S.pending) start(S.pending.pos); else audio.play(); });
   ms.setActionHandler('pause', () => audio.pause());
   ms.setActionHandler('previoustrack', prev);
   ms.setActionHandler('nexttrack', () => next(false));
@@ -1223,6 +1320,7 @@ function setTab(n) {
   document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + n);
   if (n === 'radios' && !radioState.loaded) loadRadios();
   if (n === 'bib') renderBib();
+  if (n === 'buscar' && !$('q').value.trim()) runSearch();
   if (n === 'buscar') setTimeout(() => !$('q').value && matchMedia('(hover: hover)').matches && $('q').focus(), 50);
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { if (tab === b.dataset.tab && n2(b)) return; setTab(b.dataset.tab); });
@@ -1261,10 +1359,32 @@ document.addEventListener('click', e => {
 /* ========== Buscar ========== */
 let searchTab = 'musicas', lastQ = '', searchCache = {};
 $('searchTabs').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (!b) return; searchTab = b.dataset.st; document.querySelectorAll('#searchTabs .chip').forEach(c => c.classList.toggle('on', c === b)); runSearch(); });
-$('searchForm').onsubmit = e => { e.preventDefault(); searchCache = {}; runSearch(); $('q').blur(); };
+$('searchForm').onsubmit = e => { e.preventDefault(); searchCache = {}; addRecentQ($('q').value); runSearch(); $('q').blur(); };
+$('q').addEventListener('input', () => { if (!$('q').value.trim()) runSearch(); });
+
+/* Buscas recentes: só no aparelho, nunca vão no backup */
+const RECENT_MAX = 10;
+let recentQ = (Array.isArray(store.get('buscas', [])) ? store.get('buscas', []) : []).filter(x => typeof x === 'string' && x.trim()).map(x => x.slice(0, 100)).slice(0, RECENT_MAX);
+function addRecentQ(q) {
+  q = String(q || '').trim().slice(0, 100); if (!q) return;
+  recentQ = [q, ...recentQ.filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, RECENT_MAX);
+  store.set('buscas', recentQ);
+}
+function searchEmptyHTML() {
+  const rec = recentQ.length ? `<div class="recentq"><h2>Buscas recentes <button class="link" data-rq="clear">Limpar</button></h2>
+    <div class="chips">${recentQ.map((x, i) => `<button class="chip" data-rq="${i}">${ic('history')}${esc(x)}</button>`).join('')}</div></div>` : '';
+  return rec + `<div class="empty">${ic('search')}Digite o que você quer ouvir.</div>`;
+}
+$('searchOut').addEventListener('click', e => {
+  const b = e.target.closest('[data-rq]'); if (!b) return;
+  if (b.dataset.rq === 'clear') { recentQ = []; store.set('buscas', []); toast('Buscas recentes apagadas'); return runSearch(); }
+  const q = recentQ[+b.dataset.rq]; if (!q) return;
+  $('q').value = q; addRecentQ(q); runSearch();
+});
+
 async function runSearch() {
   const q = $('q').value.trim(); const out = $('searchOut');
-  if (!q) { out.innerHTML = `<div class="empty">${ic('search')}Digite o que você quer ouvir.</div>`; return; }
+  if (!q) { out.innerHTML = searchEmptyHTML(); return; }
   const key = searchTab + '|' + q;
   if (searchTab === 'minhas') {
     const n = q.toLowerCase();
@@ -1275,15 +1395,19 @@ async function runSearch() {
   out.innerHTML = `<div class="loading"><span class="spin"></span>Buscando…</div>`;
   try {
     let res;
+    const still = () => $('q').value.trim() === q && searchTab === key.split('|')[0];
     if (searchTab === 'radios') res = await radioSearch({ name: q });
     else {
       const tasks = [];
       if (S.src !== 'ia') tasks.push(audiusSearch(q)); if (S.src !== 'audius') tasks.push(iaSearch(q));
-      const r = await Promise.allSettled(tasks);
-      res = dedupe(r.flatMap(x => x.status === 'fulfilled' ? x.value : []));
+      // Mostra a primeira fonte que responder; a outra é acrescentada quando chegar
+      res = dedupe(await firstOf(tasks, more => {
+        const all = dedupe([...(searchCache[key] || []), ...more]); searchCache[key] = all;
+        if (still()) showResults(all);
+      }));
     }
-    if ($('q').value.trim() !== q) return;
-    searchCache[key] = res; showResults(res);
+    if (!still()) return;
+    searchCache[key] = dedupe([...res, ...(searchCache[key] || [])]); showResults(searchCache[key]);
   } catch (e) { console.warn(e); out.innerHTML = `<div class="empty">${ic('search')}Não foi possível buscar agora. Verifique a internet.</div>`; }
 }
 function showResults(res, emptyMsg = 'Nada encontrado. Tente outras palavras.') {
@@ -1439,6 +1563,7 @@ $('v-bib').addEventListener('click', async e => {
 
 /* ========== Fila ========== */
 function renderQueue() {
+  saveSession();
   const ul = $('qList');
   if (!S.queue.length) { ul.innerHTML = `<li class="empty">${ic('queue')}A fila está vazia.</li>`; return; }
   fillList(ul, 'queue', S.queue, { drag: true, noFav: true, onPlay: i => { S.idx = i; start(); } });
@@ -1522,6 +1647,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListe
 (async () => {
   renderHome(); renderRadioFilters(); updateModeIcons(); updateTimerUI();
   await loadLocal();
+  restoreSession();
   renderHome(); renderBib();
 })();
 </script>
