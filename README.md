@@ -8,13 +8,9 @@ App (PWA) de músicas gratuitas por gênero (Audius e Internet Archive), rádios
 
 ## Publicar uma versão nova
 
-1. Altere o `index.html` e aumente `APP_VERSION` nele.
-2. Aumente `VERSAO` no `sw.js`, para os aparelhos trocarem a cópia guardada.
-3. **Se o script do app mudou, recalcule o hash da CSP**, senão o app abre em branco. Na pasta do repositório:
-
-   ```sh
-   node -e "const fs=require('fs'),c=require('crypto');let h=fs.readFileSync('index.html','utf8');const m=h.match(/<script>(\n'use strict';[\s\S]*?)<\/script>/);const s='sha256-'+c.createHash('sha256').update(m[1],'utf8').digest('base64');fs.writeFileSync('index.html',h.replace(/'sha256-[^']*'/,\"'\"+s+\"'\"));console.log(s)"
-   ```
+1. Altere o `index.html`.
+2. Na pasta do repositório, rode `node ferramentas/versao.js 1.3.3` (com o número da versão nova). O script troca `APP_VERSION` no `index.html` e `VERSAO` no `sw.js` (para os aparelhos trocarem a cópia guardada), recalcula o hash da CSP (sem ele, o app abre em branco) e confere que o endereço da biblioteca `jsmediatags` é o mesmo na CSP, no app e no `sw.js`. Sem número, ele só recalcula o hash.
+3. Confira com o teste comparativo: `node tests/comparativo.js index-antigo.html antes.json` e `node tests/comparativo.js index.html depois.json` (precisa do Playwright com Chromium; as fontes são simuladas). As diferenças entre `antes.json` e `depois.json` devem ser só as que a mudança pretendia.
 
 ## Segurança
 

@@ -1,0 +1,92 @@
+/* Teste comparativo do Sintonia: roda o mesmo roteiro em duas versões do index.html e grava o que aconteceu,
+   para conferir que uma mudança só alterou o que devia. Uso, na pasta do repositório:
+     node tests/comparativo.js arquivo.html saida.json
+   Rode no index.html antigo e no novo e compare as saídas (cmp). Precisa do Playwright com Chromium.
+   Audius, Internet Archive e Radio Browser são simulados, com dados fictícios; nada sai para a internet. */
+"use strict";
+const {chromium}=require("playwright");const http=require("http"),fs=require("fs"),path=require("path"),zlib=require("zlib");
+const RAIZ=path.resolve(__dirname,".."),ARQ=path.resolve(process.argv[2]),SAIDA=process.argv[3],PORTA=8792;
+const TIPOS={".html":"text/html",".js":"text/javascript",".webmanifest":"application/manifest+json",".png":"image/png",".json":"application/json"};
+/* Áudio de 2 min em silêncio (WAV: a música não acaba durante o teste) e imagem de 1 ponto (PNG) */
+function wav(){const n=8000*120,b=Buffer.alloc(44+n);b.write("RIFF",0);b.writeUInt32LE(36+n,4);b.write("WAVEfmt ",8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(8000,24);b.writeUInt32LE(8000,28);b.writeUInt16LE(1,32);b.writeUInt16LE(8,34);b.write("data",36);b.writeUInt32LE(n,40);b.fill(128,44);return b}
+const PNG=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==","base64");
+/* Dados fictícios */
+const faixasAu=n=>Array.from({length:n},(_,i)=>({id:"t"+(i+1),title:"Faixa de teste "+(i+1),user:{name:"Artista Exemplo "+(i%3+1)},duration:120+i,genre:"",permalink:"/exemplo/faixa-"+(i+1),artwork:{"480x480":"https://img.exemplo/capa"+(i+1)+".png"}}));
+const radios=n=>Array.from({length:n},(_,i)=>({stationuuid:"r"+(i+1),name:"Rádio Exemplo "+(i+1),state:"Estado Exemplo",country:"Brasil",countrycode:"BR",favicon:"https://img.exemplo/radio.png",url_resolved:"https://stream.exemplo/radio"+(i+1),hls:0,lastcheckok:1,tags:"pop,rock",homepage:"https://radio.exemplo"}));
+const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split("?")[0]);if(p==="/")p="/index.html";
+  if(p==="/index.html"){r.writeHead(200,{"content-type":"text/html","cache-control":"no-cache"});return r.end(fs.readFileSync(ARQ))}
+  const f=path.join(RAIZ,p);if(!f.startsWith(RAIZ)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end()}
+  r.writeHead(200,{"content-type":TIPOS[path.extname(f)]||"application/octet-stream"});r.end(fs.readFileSync(f))});
+const SOM=wav();
+async function rotas(ctx){await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,async rt=>{const u=new URL(rt.request().url());
+  if(u.hostname==="api.audius.co"){if(u.pathname==="/"||u.pathname==="")return rt.fulfill({json:{data:["https://api.audius.co"]}});
+    if(/\/stream$/.test(u.pathname))return rt.fulfill({body:SOM,contentType:"audio/wav"});
+    if(u.pathname==="/v1/tracks/trending"){const g=(u.searchParams.get("genre")||"").replace(/\W+/g,""),pg=(u.searchParams.get("time")||"")+(u.searchParams.get("offset")||"");return rt.fulfill({json:{data:faixasAu(12).map(x=>({...x,id:g+"-"+pg+"-"+x.id}))}})}
+    if(u.pathname==="/v1/tracks/search")return rt.fulfill({json:{data:faixasAu(6).map(t=>({...t,id:"s"+t.id,title:"Busca "+u.searchParams.get("query")+" "+t.id}))}})}
+  if(u.hostname==="archive.org"){if(u.pathname==="/advancedsearch.php")return rt.fulfill({json:{response:{docs:[{identifier:"item-exemplo-1",title:"Item 1",creator:"Criador Exemplo"},{identifier:"item-exemplo-2",title:"Item 2",creator:"Criador Exemplo"}]}}});
+    if(u.pathname.startsWith("/metadata/"))return rt.fulfill({json:{metadata:{creator:"Criador Exemplo",subject:"rock"},files:[1,2,3].map(i=>({name:"faixa"+i+".mp3",format:"VBR MP3",title:"Arquivo "+i,length:"180"}))}});
+    if(u.pathname.startsWith("/download/"))return rt.fulfill({body:SOM,contentType:"audio/wav"});
+    if(u.pathname.startsWith("/services/img/"))return rt.fulfill({body:PNG,contentType:"image/png"})}
+  if(/radio-browser\.info$/.test(u.hostname)){if(u.pathname==="/json/stations/search")return rt.fulfill({json:radios(8)});if(u.pathname.startsWith("/json/url/"))return rt.fulfill({json:{ok:true}});return rt.fulfill({json:[]})}
+  if(u.hostname==="stream.exemplo")return rt.fulfill({body:SOM,contentType:"audio/wav"});
+  if(u.hostname==="img.exemplo")return rt.fulfill({body:PNG,contentType:"image/png"});
+  return rt.abort()})}
+const limpa=x=>JSON.parse(JSON.stringify(x).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g,"<hora>").replace(/"(at|ts|t|when|added|played)":\d{12,}/g,"\"$1\":0"));
+(async()=>{
+  await new Promise(r=>srv.listen(PORTA,"127.0.0.1",r));const b=await chromium.launch();const res={};
+  async function abrir(nome,guardado){const ctx=await b.newContext({serviceWorkers:"block",acceptDownloads:true});await rotas(ctx);const p=await ctx.newPage();const erros=[];
+    if(guardado)await p.addInitScript(g=>{for(const [k,v] of Object.entries(g))localStorage.setItem("sintonia."+k,JSON.stringify(v))},guardado);
+    p.on("pageerror",e=>erros.push(String(e.message)));p.on("console",m=>{if(m.type()==="error"&&!/Failed to load resource|NotSupportedError|play\(\)/.test(m.text()))erros.push(m.text())});
+    await p.addInitScript(()=>{let s=7;Math.random=()=>{s=(s*16807)%2147483647;return s/2147483647};const D=Date,fixo=new D("2026-12-12T12:00:00").getTime();let passo=0;
+      window.Date=class extends D{constructor(...a){super(...(a.length?a:[fixo+passo]))}static now(){return fixo+passo}};setInterval(()=>{passo+=1000},1000)});
+    await p.goto(`http://127.0.0.1:${PORTA}/`);await p.waitForFunction(()=>document.querySelectorAll("#genreGrid .gcard").length>0,null,{timeout:10000}).catch(()=>{});
+    res[nome]={erros};return {p,ctx,r:res[nome]}}
+  const ocioso=async p=>{let a="",n=0;for(let i=0;i<80&&n<5;i++){const x=await p.evaluate(()=>document.body.innerText.length+"|"+(window.S?S.queue.length:0));if(x===a)n++;else{n=0;a=x}await p.waitForTimeout(200)}};
+  const tela=async(p,sel)=>((await p.textContent(sel).catch(()=>""))||"").replace(/\s+/g," ").trim();
+  const estado=p=>p.evaluate(()=>({fila:S.queue.map(t=>t.id),atual:S.qi,favs:lib.favs.map(t=>t.id),pls:lib.pls.map(x=>({nome:x.name,faixas:x.tracks.map(t=>t.id)})),hist:lib.hist.map(t=>t.id),ls:Object.keys(localStorage).sort()}));
+  const fim=async x=>{x.r.estado=limpa(await estado(x.p));await x.ctx.close()};
+  /* 1. Abre na Início */
+  {const x=await abrir("abre");x.r.inicio=await tela(x.p,"#v-inicio");await fim(x)}
+  /* 2. Rádio infinita de um gênero, favorita a faixa e abre a Biblioteca */
+  {const x=await abrir("genero");const p=x.p;await p.click("#genreGrid .gcard");await ocioso(p);x.r.tocando=[await tela(p,"#npTitle"),await tela(p,"#npArtist"),await tela(p,"#npSrc")];await p.click("#npClose");await ocioso(p);x.r.mini=await tela(p,"#mini");
+    await p.click("#miniFav");await ocioso(p);await p.click('#tabs [data-tab="bib"]');await ocioso(p);x.r.bib=await tela(p,"#v-bib");
+    await p.click('#tabs [data-tab="inicio"]');await ocioso(p);x.r.inicio=await tela(p,"#v-inicio");await fim(x)}
+  /* 3. Busca */
+  {const x=await abrir("busca");const p=x.p;await p.click('#tabs [data-tab="buscar"]');await p.fill("#q","rock");await p.press("#q","Enter");await ocioso(p);
+    x.r.resultado=await tela(p,"#v-buscar");await fim(x)}
+  /* 4. Rádios: lista e toca a primeira */
+  {const x=await abrir("radios");const p=x.p;await p.click('#tabs [data-tab="radios"]');await ocioso(p);x.r.lista=await tela(p,"#rList");
+    await p.click("#rList li >> nth=0").catch(()=>{});await ocioso(p);if(await p.evaluate(()=>document.querySelector("#np").classList.contains("open")))await p.click("#npClose");await ocioso(p);x.r.mini=await tela(p,"#mini");await fim(x)}
+  /* 5. Backup: baixa, apaga tudo e restaura; e um arquivo que não é do Sintonia */
+  {const x=await abrir("backup");const p=x.p;await p.click("#genreGrid .gcard");await ocioso(p);await p.click("#npClose");await ocioso(p);await p.click("#miniFav");await ocioso(p);
+    const [dl]=await Promise.all([p.waitForEvent("download",{timeout:10000}).catch(()=>null),p.evaluate(()=>exportBackup())]);
+    const txt=dl?fs.readFileSync(await dl.path(),"utf8"):"";x.r.backup=limpa(txt?JSON.parse(txt):null);
+    const tmp=path.join(require("os").tmpdir(),"sintonia-teste-backup.json");fs.writeFileSync(tmp,txt||"{}");
+    await p.evaluate(()=>{lib.favs.length=0});await p.setInputFiles("#pickBackup",tmp);await ocioso(p);x.r.toast1=await tela(p,"#toast");
+    fs.writeFileSync(tmp,JSON.stringify({app:"outro",favs:[]}));await p.setInputFiles("#pickBackup",tmp);await ocioso(p);x.r.toast2=await tela(p,"#toast");await fim(x)}
+  /* 6. Rádio infinita: a fila acaba enquanto a busca de mais músicas ainda está em andamento */
+  {const x=await abrir("fimDaFila");const p=x.p;await p.click("#genreGrid .gcard");await ocioso(p);await p.click("#npClose");await ocioso(p);
+    x.r.resultado=await p.evaluate(async()=>{S.idx=S.queue.length-1;const n=S.queue.length;maybeRefill();await next(true);return {cresceu:S.queue.length>n,posicao:S.idx-(n-1),parou:audio.paused}});await fim(x)}
+  /* 7. Outro gênero escolhido enquanto a rádio infinita do primeiro busca mais músicas */
+  {const x=await abrir("trocaGenero");const p=x.p;await p.click("#genreGrid .gcard");await ocioso(p);await p.click("#npClose");await ocioso(p);
+    x.r.resultado=await p.evaluate(async()=>{const ga=S.ctx.g.audius.replace(/\W+/g,""),gb=GENRES[1].audius.replace(/\W+/g,"");const busca=refill();startGenre(GENRES[1]);await busca;await new Promise(r=>setTimeout(r,1500));
+      return {doPrimeiro:S.queue.filter(t=>t.id.startsWith("au:"+ga+"-")).length,doSegundo:S.queue.filter(t=>t.id.startsWith("au:"+gb+"-")).length}});await ocioso(p);await fim(x)}
+  /* 8. Busca, troca de fonte para só Audius e a mesma busca de novo */
+  {const x=await abrir("buscaFonte");const p=x.p;await p.click('#tabs [data-tab="buscar"]');await p.fill("#q","rock");await p.press("#q","Enter");await ocioso(p);
+    await p.click('#tabs [data-tab="inicio"]');await p.click('#srcChips [data-src="audius"]');await ocioso(p);
+    await p.click('#tabs [data-tab="buscar"]');await p.click('#searchTabs [data-st="radios"]');await ocioso(p);await p.click('#searchTabs [data-st="musicas"]');await ocioso(p);
+    x.r.resultado=await tela(p,"#searchOut");x.r.doArchive=await p.evaluate(()=>[...document.querySelectorAll("#searchOut li")].filter(li=>/Internet Archive/.test(li.textContent)).length);await fim(x)}
+  /* 9. Arrastar para tirar da fila uma música, e a fila muda antes de a linha sumir */
+  {const x=await abrir("arrastar");const p=x.p;await p.click("#genreGrid .gcard");await ocioso(p);await p.click("#npClose");await ocioso(p);
+    await p.evaluate(()=>{renderQueue();document.querySelector("#queue").classList.add("open")});
+    x.r.resultado=await p.evaluate(async()=>{const alvo=S.idx+3,id=S.queue[alvo].id,li=document.querySelector(`#qList li[data-i="${alvo}"]`),r=li.getBoundingClientRect(),y=r.top+r.height/2;
+      const toque=(tipo,xx)=>{const t=new Touch({identifier:1,target:li,clientX:xx,clientY:y});li.dispatchEvent(new TouchEvent(tipo,{touches:tipo==="touchend"?[]:[t],changedTouches:[t],bubbles:true,cancelable:true}))};
+      toque("touchstart",300);toque("touchmove",250);toque("touchmove",150);toque("touchend",150);
+      S.queue.splice(S.idx+1,0,{...S.queue[0],id:"extra"});await new Promise(r=>setTimeout(r,500));return {saiuAArrastada:!S.queue.some(t=>t.id===id),tamanho:S.queue.length}});await fim(x)}
+  /* 10. Valores inesperados guardados no aparelho (modo de repetir e fonte) */
+  {const x=await abrir("guardados",{repeat:"xyz",src:"outra"});const p=x.p;await p.click("#genreGrid .gcard");await ocioso(p);
+    x.r.resultado=await p.evaluate(()=>{const antes={repeat:S.repeat,src:S.src};$("btnRepeat").click();return {antes,depois:S.repeat,titulo:$("btnRepeat").title}});
+    await p.click("#npClose");await ocioso(p);x.r.inicio=await tela(p,"#v-inicio");await fim(x)}
+  fs.writeFileSync(SAIDA,JSON.stringify(res,null,1));await b.close();srv.close();
+  for(const [k,v] of Object.entries(res))console.log(k,"erros:",v.erros.length,v.erros.slice(0,2).join(" | ").slice(0,300));
+})();
