@@ -1,7 +1,7 @@
 /* Sintonia — service worker
    Guarda a "casca" do app para abrir mesmo sem internet.
    Ao publicar uma nova versão do index.html, aumente VERSAO. */
-const VERSAO = 'sintonia-v1.1';
+const VERSAO = 'sintonia-v1.2';
 const CASCA = ['./', './index.html', './sintonia.webmanifest', './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png'];
 const EXTRA = 'https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/dist/jsmediatags.min.js';
 

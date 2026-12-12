@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- CSP: o script do app é liberado pelo hash (sha256). Ao alterar o script do app, recalcule o hash (ver README.md). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zwYkQ3yIzQM0eQob75cwA/HcL1KA0Q9ZBNj33HtDIdY=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mbIXASgrx9+2CRmgb0zCFaVRoGUrfZFnZlk/B91zNO4=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Sintonia</title>
 <meta name="description" content="Músicas gratuitas por gênero, rádios ao vivo e as músicas do seu aparelho.">
@@ -451,6 +451,9 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
         <li><b>Aleatório</b> embaralha o que vem a seguir. <b>Repetir</b> alterna entre: não repetir, repetir a fila e repetir uma música.</li>
       </ul>
     </details>
+    <details id="h-continuar"><summary>Continuar de onde parou</summary>
+      <p>Ao fechar e abrir o app, a fila e a música que tocava voltam, paradas no ponto em que estavam. Toque em ▶ para continuar. Rádios ao vivo voltam no ponto atual da transmissão. Para voltar ao começo da música, toque em ⏮; para ouvir outra coisa, é só escolher outra música ou rádio.</p>
+    </details>
     <details id="h-timer"><summary>Timer para dormir</summary>
       <p>Em Tocando agora, toque em <b>Timer</b> e escolha 15, 30, 45 ou 60 minutos, ou <b>Fim da música</b> (esta opção não aparece em rádio ao vivo, que não tem fim). Nos últimos segundos o volume baixa aos poucos (no iPhone o som para direto, porque o iOS não deixa o app mudar o volume). A lua na barrinha indica que o timer está ligado.</p>
     </details>
@@ -503,7 +506,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 
 <script>
 'use strict';
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 const APP_NAME = 'Sintonia';
 
 /* ========== Catálogos ========== */
@@ -811,7 +814,7 @@ const resolve = t => t.kind === 'local' ? (local.map.get(t.id)?.t || { ...t, mis
 const S = {
   queue: [], idx: -1, ctx: null, ctxLabel: '', infinite: store.get('infinite', true),
   shuffle: store.get('shuffle', false), repeat: store.get('repeat', 'off'),
-  refilling: false, errors: 0, failed: false, src: store.get('src', 'all'), objUrl: null,
+  refilling: false, errors: 0, failed: false, src: store.get('src', 'all'), objUrl: null, pending: null,
   sleep: { mode: null, end: 0 },
 };
 const cur = () => S.queue[S.idx] || null;
@@ -848,8 +851,9 @@ function shuffleRest() {
   const rest = S.queue.splice(S.idx + 1); S.queue.push(...shuffleArr(rest));
 }
 
-async function start() {
+async function start(pos = 0) {
   const t = cur(); if (!t) return;
+  S.pending = null;
   if (S.objUrl) { URL.revokeObjectURL(S.objUrl); S.objUrl = null; }
   let src = t.url;
   if (t.kind === 'local') {
@@ -860,6 +864,10 @@ async function start() {
   S.failed = false;
   if (t.kind === 'radio' && S.sleep.mode === 'end') { stopSleep(false); toast('Timer “fim da música” desligado: rádio ao vivo não tem fim'); }
   audio.src = src; audio.volume = 1;
+  if (pos > 0 && t.kind !== 'radio') {
+    audio.currentTime = pos;
+    audio.addEventListener('loadedmetadata', () => { if (cur() === t && audio.currentTime < 1) audio.currentTime = pos; }, { once: true });
+  }
   updateNow(); renderQueue(); addHistory(t);
   if (t.kind === 'radio') radioClick(t);
   try { await audio.play(); } catch (e) { if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') onError(); }
@@ -868,6 +876,7 @@ async function start() {
 
 function togglePlay() {
   if (!cur()) { const g = GENRES[Math.floor(Math.random() * GENRES.length)]; return startGenre(g); }
+  if (S.pending) return start(S.pending.pos); // continuar de onde parou
   if (audio.paused) { S.failed = false; audio.play().catch(e => { if (e.name !== 'AbortError') onError(); }); } else audio.pause();
 }
 
@@ -880,6 +889,7 @@ async function next(auto = false) {
   audio.pause(); updateNow();
 }
 function prev() {
+  if (S.pending && S.pending.pos > 4) { S.pending.pos = 0; savePos(true); return updateProgress(); }
   if (audio.currentTime > 4 && cur()?.kind !== 'radio') { audio.currentTime = 0; return; }
   if (S.idx > 0) { S.idx--; start(); } else { audio.currentTime = 0; }
 }
@@ -928,6 +938,50 @@ function addToQueue(t) {
   t = resolve(t); if (t.missing) return toast('Música não disponível neste aparelho');
   if (!cur()) return playList([t], 0);
   S.queue.push(t); renderQueue(); toast('Adicionada ao fim da fila');
+}
+
+/* ========== Continuar de onde parou ========== */
+// Fila, música atual e posição ficam no aparelho (localStorage), como favoritos e histórico.
+// Ao abrir, a música aparece pausada; só toca (e só usa a rede) quando a pessoa aperta ▶.
+const SESSION_BEFORE = 50, SESSION_AFTER = 150;
+function saveSession() {
+  if (!S.queue.length || S.idx < 0) { store.set('sessao', null); store.set('sessaoPos', null); return; }
+  const from = Math.max(0, S.idx - SESSION_BEFORE);
+  const ctx = S.ctx?.type === 'genre' ? { type: 'genre', gid: S.ctx.g.id, page: S.ctx.page } : null;
+  store.set('sessao', { v: 1, queue: S.queue.slice(from, S.idx + 1 + SESSION_AFTER).map(plain), idx: S.idx - from, ctx, label: S.ctxLabel, at: Date.now() });
+}
+let lastPosSave = 0;
+function savePos(force = false) {
+  const t = cur(); if (!t) return;
+  if (!force && Date.now() - lastPosSave < 5000) return;
+  lastPosSave = Date.now();
+  const pos = S.pending ? S.pending.pos : t.kind === 'radio' ? 0 : audio.currentTime;
+  store.set('sessaoPos', { id: t.id, pos: isFinite(pos) ? Math.floor(pos) : 0 });
+}
+audio.addEventListener('timeupdate', () => { if (!audio.paused) savePos(); });
+audio.addEventListener('pause', () => savePos(true));
+addEventListener('pagehide', () => savePos(true));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePos(true); });
+function restoreSession() {
+  const ss = store.get('sessao', null);
+  if (!ss || ss.v !== 1 || !Array.isArray(ss.queue)) return;
+  // Cada faixa validada; faixas do aparelho que não existem mais saem, e o índice é ajustado
+  let idx = Number.isInteger(ss.idx) ? ss.idx : 0; const q = [];
+  ss.queue.forEach((raw, i) => {
+    const t = cleanTrack(raw); const r = t && resolve(t);
+    if (r && !r.missing) q.push(r); else if (i < idx) idx--; else if (i === idx) idx = -1;
+  });
+  if (!q.length) return;
+  if (idx < 0 || idx >= q.length) idx = Math.min(Math.max(idx, 0), q.length - 1);
+  const g = ss.ctx?.type === 'genre' && GENRES.find(x => x.id === ss.ctx.gid);
+  S.queue = q; S.idx = idx;
+  S.ctx = g ? { type: 'genre', g, page: Number.isInteger(ss.ctx.page) ? ss.ctx.page : 0 } : null;
+  S.ctxLabel = str(ss.label, 160);
+  const sp = store.get('sessaoPos', null);
+  const pos = sp && sp.id === q[idx].id && q[idx].kind !== 'radio' ? Math.max(0, Number(sp.pos) || 0) : 0;
+  S.pending = { pos };
+  updateNow(); renderQueue();
+  toast(pos > 5 ? `Toque ▶ para continuar de ${fmt(pos)}` : 'Toque ▶ para continuar de onde parou');
 }
 
 /* ========== Timer para dormir ========== */
@@ -1010,7 +1064,8 @@ function updateModeIcons() {
 }
 let seeking = false;
 function updateProgress() {
-  const d = audio.duration, c = audio.currentTime;
+  const pend = S.pending && cur();
+  const d = pend ? (cur().duration || NaN) : audio.duration, c = pend ? S.pending.pos : audio.currentTime;
   const pct = isFinite(d) && d > 0 ? c / d : 0;
   $('miniBar').style.width = (cur()?.kind === 'radio' ? 100 : pct * 100) + '%';
   if (!seeking) $('npSeek').value = Math.round(pct * 1000);
@@ -1047,12 +1102,15 @@ $('btnQueue').onclick = () => { renderQueue(); qs.classList.add('open'); history
 $('qClose').onclick = () => history.back();
 $('qClear').onclick = () => { const t = cur(); S.queue = t ? [t] : []; S.idx = t ? 0 : -1; S.ctx = null; renderQueue(); updateModeIcons(); toast('Fila limpa (a atual continua)'); };
 const seekEl = $('npSeek');
-seekEl.addEventListener('input', () => { seeking = true; const d = audio.duration; if (isFinite(d)) $('npCur').textContent = fmt(seekEl.value / 1000 * d); });
-seekEl.addEventListener('change', () => { const d = audio.duration; if (isFinite(d)) audio.currentTime = seekEl.value / 1000 * d; seeking = false; });
+seekEl.addEventListener('input', () => { seeking = true; const d = S.pending ? cur()?.duration : audio.duration; if (isFinite(d)) $('npCur').textContent = fmt(seekEl.value / 1000 * d); });
+seekEl.addEventListener('change', () => {
+  if (S.pending && cur()?.duration) { S.pending.pos = seekEl.value / 1000 * cur().duration; seeking = false; savePos(true); return updateProgress(); }
+  const d = audio.duration; if (isFinite(d)) audio.currentTime = seekEl.value / 1000 * d; seeking = false;
+});
 
 if ('mediaSession' in navigator) {
   const ms = navigator.mediaSession;
-  ms.setActionHandler('play', () => audio.play());
+  ms.setActionHandler('play', () => { if (S.pending) start(S.pending.pos); else audio.play(); });
   ms.setActionHandler('pause', () => audio.pause());
   ms.setActionHandler('previoustrack', prev);
   ms.setActionHandler('nexttrack', () => next(false));
@@ -1439,6 +1497,7 @@ $('v-bib').addEventListener('click', async e => {
 
 /* ========== Fila ========== */
 function renderQueue() {
+  saveSession();
   const ul = $('qList');
   if (!S.queue.length) { ul.innerHTML = `<li class="empty">${ic('queue')}A fila está vazia.</li>`; return; }
   fillList(ul, 'queue', S.queue, { drag: true, noFav: true, onPlay: i => { S.idx = i; start(); } });
@@ -1522,6 +1581,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListe
 (async () => {
   renderHome(); renderRadioFilters(); updateModeIcons(); updateTimerUI();
   await loadLocal();
+  restoreSession();
   renderHome(); renderBib();
 })();
 </script>
