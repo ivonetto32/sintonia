@@ -1,0 +1,52 @@
+# Estrutura: Sintonia
+
+Levantamento de 12/12/2026, sobre a versão 1.3.1 (depois da limpeza de `4c10724`). O app é o script dentro do `index.html` (cerca de 1.150 linhas) e o `sw.js`.
+A busca automática não achou nada sem uso e quase nenhuma cópia literal; os achados abaixo vieram de uma revisão independente (subagente), conferidos no código antes de cada correção.
+
+Teste comparativo (`tests/comparativo.js`): roda o mesmo roteiro em duas versões do `index.html`, com Audius, Internet Archive e Radio Browser simulados (dados fictícios), e grava a tela, a fila, os favoritos, as playlists, o histórico e o backup. Cenários: abrir; rádio infinita de um gênero, favoritar e abrir a Biblioteca; busca; rádios; backup baixado e restaurado, e arquivo de outro app. O original deu o mesmo resultado em 3 rodadas.
+
+## Correções
+
+- [técnica] Defeitos da rádio infinita (fila):
+  - `index.html:932` `next()` espera `refill()`, mas `refill()` (943) volta na hora se já houver uma busca em andamento: a fila acaba, volta ao começo ou para, mesmo com a rádio infinita ligada.
+  - `index.html:946-949` `refill()` não confere se o gênero mudou enquanto buscava: as músicas do gênero antigo entram na fila do novo.
+- [técnica] `index.html:1396` a busca guarda os resultados por aba e texto, sem a fonte escolhida (Audius, Internet Archive ou todas): depois de trocar a fonte, a mesma busca mostra os resultados da fonte antiga.
+- [técnica] `index.html:1620` arrastar para tirar da fila guarda a posição da linha e tira 200 ms depois: se a fila mudou nesse tempo, sai outra música.
+- [técnica] Controles do sistema (Media Session) copiam os do tocador e deixam partes de fora: `index.html:1157` tocar/pausar sem o tratamento de `togglePlay` (924); `index.html:1161` avançar para um ponto sem considerar a posição pendente (`S.pending`, 1149-1151).
+- [técnica] A mesma regra em vários lugares:
+  - Limite do histórico, 300, em `index.html:808, 822, 1311`.
+  - Qual fonte buscar (`S.src !== 'ia'`, `S.src !== 'audius'`) em `index.html:850-851` e `1410`.
+  - Tamanho da página de rádios, 60, em `index.html:710` e `1443`.
+  - "Artista desconhecido" em `index.html:600, 628, 673, 783`.
+  - Plurais escritos à mão em `index.html:790` e `1424`, em vez de `pl()` (563).
+- [técnica] Sobras: `audiusByGenre` (640) só repassa para `audiusByGenreAt`; parâmetros que ninguém passa (`page` de `audiusSearch`/`iaSearch`, `max` de `cleanTracks`).
+- [técnica] `index.html:830-831` fonte e modo de repetir lidos do aparelho sem conferir: um valor inesperado quebra o botão de repetir e o título da Início.
+- [técnica] Publicar versão nova pede mudar à mão `APP_VERSION`, `VERSAO` do `sw.js` e o hash da CSP, e o endereço da jsmediatags está em três lugares (CSP, `TAGS_LIB`, `sw.js`). Um script faz e confere tudo.
+
+## Perguntas ao usuário [uso]
+
+- Avisos que somem: quando a gravação falha, o aviso "sem espaço" é trocado logo pela mensagem de sucesso (apagar histórico, nova playlist, adicionar à playlist, tirar da playlist, importar); tirar uma música do aparelho diz "Removida do app" mesmo se a exclusão falhar.
+- Rádio tocada sozinha ou com as outras: sozinha pela lista geral e pelos quadros da Início; com as outras rádios na aba Rádios; com as outras favoritas nos Favoritos.
+- A Ajuda (Para quem publica) diz só "aumente VERSAO no sw.js".
+
+## Para depois
+
+- `renderQueue` grava a sessão (1574) e `renderBib` muda de tela (1503): desenhar a tela não deveria mudar o estado.
+- `lib.save()` (809) grava favoritos, playlists e histórico juntos a cada música tocada.
+- O formato do objeto de faixa é montado em cinco lugares (`mapAudius`, `iaExpand`, `mapRadio`, `localTrack`, `cleanTrack`).
+
+## Casos especiais mantidos
+
+- `S.failed` (958): `play()` recusado e o evento `error` chegam os dois; a marca evita pular duas músicas.
+
+## Feito
+
+12/12/2026 — todas as correções [técnica] da lista, versão 1.3.2.
+- Rádio infinita: `refill()` devolve a busca em andamento, e `next()` espera por ela; o resultado é descartado se outro gênero começou. Teste: fila no fim com a busca em andamento (antes parava; agora segue para a música nova) e troca de gênero durante a busca (antes entravam 12 músicas do gênero antigo; agora nenhuma).
+- Busca: a fonte entra na chave dos resultados guardados. Teste: busca, troca para só Audius e volta à aba Músicas (antes mostrava 6 do Internet Archive; agora nenhuma).
+- Arrastar para tirar da fila: tira a música arrastada pelo id. Teste: a fila muda antes de a linha sumir (antes ficava a arrastada e saía outra).
+- Valores guardados: `lido()` confere a fonte e o modo de repetir. Teste: valores inesperados (antes o botão de repetir ficava "undefined").
+- Controles do sistema: tocar usa `togglePlay`; avançar para um ponto usa `irPara`, a mesma função da barra do tocador.
+- Num lugar só: `HIST_MAX`, `usaAudius`/`usaIA`, `RADIOS_POR_PAGINA`, `SEM_ARTISTA`, plurais com `pl()`; sem os parâmetros que ninguém passava.
+- `ferramentas/versao.js`: troca a versão nos dois arquivos, recalcula o hash da CSP e confere o endereço da jsmediatags. README atualizado.
+- `tests/comparativo.js`: 10 cenários. Nos 5 cenários de uso comum, a versão nova dá o mesmo resultado que a 1.3.1; nos 5 de defeito, só muda o que foi corrigido. Estável em várias rodadas.

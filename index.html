@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- CSP: o script do app é liberado pelo hash (sha256). Ao alterar o script do app, recalcule o hash (ver README.md). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UGxTbqTDHkDyu21cHSEoXI5qC2tFdEUKDjnEt7HF3aI=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-M1OYMLm2E07g/cs7PvEAOJipXJ+TA+//ihHMrTtzcl0=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Sintonia</title>
 <meta name="description" content="Músicas gratuitas por gênero, rádios ao vivo e as músicas do seu aparelho.">
@@ -514,7 +514,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 
 <script>
 'use strict';
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.3.2';
 const APP_NAME = 'Sintonia';
 
 /* ========== Catálogos ========== */
@@ -561,6 +561,7 @@ const store = {
 };
 const isRadio = t => t?.kind === 'radio';
 const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+const SEM_ARTISTA = 'Artista desconhecido';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function fmt(s) {
   if (!isFinite(s) || s < 0) return '0:00';
@@ -597,13 +598,13 @@ function cleanTrack(t) {
   if (!id) return null;
   const isLocal = kind === 'local';
   return {
-    id, kind, title: str(t.title) || 'Sem título', artist: str(t.artist) || 'Artista desconhecido',
+    id, kind, title: str(t.title) || 'Sem título', artist: str(t.artist) || SEM_ARTISTA,
     art: isLocal ? '' : safeUrl(t.art), url: isLocal ? '' : safeUrl(t.url),
     duration: Math.max(0, Math.min(Number(t.duration) || 0, 864e3)), genre: str(t.genre, 120), source: str(t.source, 60),
     link: safeUrl(t.link, true), uuid: str(t.uuid, 80),
   };
 }
-const cleanTracks = (a, max = 5000) => Array.isArray(a) ? dedupe(a.slice(0, max).map(cleanTrack).filter(Boolean)) : [];
+const cleanTracks = a => Array.isArray(a) ? dedupe(a.slice(0, 5000).map(cleanTrack).filter(Boolean)) : [];
 function cleanPl(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
   return { id: typeof p.id === 'string' && /^[\w-]{1,40}$/.test(p.id) ? p.id : uid(), name: str(p.name, 120).trim() || 'Playlist', tracks: cleanTracks(p.tracks), created: Number(p.created) || Date.now() };
@@ -625,7 +626,7 @@ async function getAudiusHost() {
   return audiusHost;
 }
 const mapAudius = (host, t) => ({
-  id: 'au:' + t.id, kind: 'track', title: t.title, artist: t.user?.name || 'Artista desconhecido',
+  id: 'au:' + t.id, kind: 'track', title: t.title, artist: t.user?.name || SEM_ARTISTA,
   art: safeUrl(t.artwork?.['480x480']) || safeUrl(t.artwork?.['150x150']),
   url: `${host}/v1/tracks/${t.id}/stream?app_name=${APP_NAME}`, duration: t.duration || 0, genre: t.genre || '',
   source: 'Audius', link: typeof t.permalink === 'string' && t.permalink.startsWith('/') ? 'https://audius.co' + t.permalink : 'https://audius.co',
@@ -648,8 +649,8 @@ async function audiusByGenreAt(host, g, page) {
   if (!list.length && a.status === 'rejected' && b.status === 'rejected') throw a.reason;
   return list.filter(t => okAudius(t) && (!t.genre || t.genre === g.audius)).map(t => mapAudius(host, t));
 }
-const audiusSearch = (q, page = 0) => withAudius(async host => {
-  const j = await getJSON(`${host}/v1/tracks/search?query=${encodeURIComponent(q)}&offset=${page * 50}&limit=50&app_name=${APP_NAME}`);
+const audiusSearch = q => withAudius(async host => {
+  const j = await getJSON(`${host}/v1/tracks/search?query=${encodeURIComponent(q)}&offset=0&limit=50&app_name=${APP_NAME}`);
   return (j.data || []).filter(okAudius).map(t => mapAudius(host, t));
 });
 
@@ -670,7 +671,7 @@ async function iaExpand(doc, genreName) {
   return shuffleArr(pref.length ? pref : files).slice(0, 4).map(f => ({
     id: 'ia:' + id + '/' + f.name, kind: 'track',
     title: f.title || f.name.replace(/\.mp3$/i, '').replace(/^.*\//, '').replace(/_+/g, ' '),
-    artist: f.artist || f.creator || one(md.creator) || one(doc.creator) || 'Artista desconhecido',
+    artist: f.artist || f.creator || one(md.creator) || one(doc.creator) || SEM_ARTISTA,
     art: `https://archive.org/services/img/${encodeURIComponent(id)}`,
     url: `https://archive.org/download/${encodeURIComponent(id)}/${f.name.split('/').map(encodeURIComponent).join('/')}`,
     duration: parseLen(f.length), genre: genreName || one(md.subject) || '', source: 'Internet Archive',
@@ -683,9 +684,10 @@ async function iaFrom(query, page, gname) {
   return r.flatMap(x => x.status === 'fulfilled' ? x.value : []);
 }
 const iaByGenre = (g, page) => iaFrom(`subject:"${g.ia}" AND mediatype:audio AND ${IA_COLL}`, page, g.name);
-const iaSearch = (q, page = 0) => iaFrom(`(${q.replace(/[():"]/g, ' ')}) AND mediatype:audio AND ${IA_COLL}`, page, '');
+const iaSearch = q => iaFrom(`(${q.replace(/[():"]/g, ' ')}) AND mediatype:audio AND ${IA_COLL}`, 0, '');
 
 /* ========== Fonte: Radio Browser ========== */
+const RADIOS_POR_PAGINA = 60;
 const RB_HOSTS = ['https://de1.api.radio-browser.info', 'https://de2.api.radio-browser.info', 'https://fi1.api.radio-browser.info', 'https://nl1.api.radio-browser.info'];
 let rbHost = null;
 async function rb(path) {
@@ -707,7 +709,7 @@ const mapRadio = s => ({
 // Só rádios em https (o app é https) e, fora do iPhone, sem HLS
 const okRadio = s => /^https:/.test(s.url_resolved || s.url || '') && (isIOS || !s.hls) && s.lastcheckok !== 0;
 async function radioSearch({ country = '', state = '', tag = '', name = '', offset = 0 }) {
-  const p = new URLSearchParams({ hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: '60', offset: String(offset) });
+  const p = new URLSearchParams({ hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: String(RADIOS_POR_PAGINA), offset: String(offset) });
   if (country) p.set('countrycode', country);
   if (state) p.set('state', state);
   if (tag) { p.set('tag', tag); p.set('tagExact', 'false'); }
@@ -780,14 +782,14 @@ async function addLocalFiles(files) {
     const rec = {
       id, file, pic, added: Date.now(),
       title: String(tags.title || (parts.length > 1 ? parts.slice(1).join(' - ') : base) || file.name).trim(),
-      artist: String(tags.artist || (parts.length > 1 ? parts[0] : '') || 'Artista desconhecido').trim(),
+      artist: String(tags.artist || (parts.length > 1 ? parts[0] : '') || SEM_ARTISTA).trim(),
       genre: String(g || folder || '').replace(/^\(\d+\)/, '').trim(),
     };
     try { await idb.put(rec); } catch { toast('Sem espaço no aparelho para guardar mais músicas'); break; }
     const t = localTrack(rec); local.list.push(t); local.map.set(id, { rec, t }); n++;
   }
   local.busy = false; renderBib(); renderHome();
-  toast(n ? `${n} música${n > 1 ? 's' : ''} adicionada${n > 1 ? 's' : ''}` : 'Essas músicas já estavam na biblioteca');
+  toast(n ? pl(n, 'música adicionada', 'músicas adicionadas') : 'Essas músicas já estavam na biblioteca');
 }
 async function loadLocal() {
   try {
@@ -802,10 +804,11 @@ async function removeLocal(id) {
 }
 
 /* ========== Biblioteca (favoritos, playlists, histórico) ========== */
+const HIST_MAX = 300; // reproduções guardadas no histórico
 const lib = {
   favs: cleanTracks(store.get('favs', [])),
   pls: cleanPls(store.get('pls', [])),
-  hist: cleanHist(store.get('hist', [])).slice(0, 300),
+  hist: cleanHist(store.get('hist', [])).slice(0, HIST_MAX),
   save() { store.set('favs', this.favs); store.set('pls', this.pls); store.set('hist', this.hist); },
 };
 function clearHistory() { lib.hist = []; lib.save(); renderHome(); renderBib(); toast('Histórico apagado'); }
@@ -819,16 +822,18 @@ function toggleFav(t) {
 function addHistory(t) {
   lib.hist = lib.hist.filter(h => !(h.t.id === t.id && Date.now() - h.at < 30 * 60e3));
   lib.hist.unshift({ t: cleanTrack(t), at: Date.now() });
-  lib.hist = lib.hist.slice(0, 300); lib.save();
+  lib.hist = lib.hist.slice(0, HIST_MAX); lib.save();
 }
 // Faixas locais guardadas em favoritos/playlists são religadas ao arquivo do aparelho
 const resolve = t => t.kind === 'local' ? (local.map.get(t.id)?.t || { ...t, missing: true }) : t;
 
 /* ========== Reprodução ========== */
+// Valor guardado no aparelho, só se for um dos esperados
+const lido = (k, validos, padrao) => { const v = store.get(k, padrao); return validos.includes(v) ? v : padrao; };
 const S = {
   queue: [], idx: -1, ctx: null, ctxLabel: '', infinite: store.get('infinite', true),
-  shuffle: store.get('shuffle', false), repeat: store.get('repeat', 'off'),
-  refilling: false, errors: 0, failed: false, src: store.get('src', 'all'), objUrl: null, pending: null,
+  shuffle: store.get('shuffle', false), repeat: lido('repeat', ['off', 'all', 'one'], 'off'),
+  refilling: null, errors: 0, failed: false, src: lido('src', SOURCES.map(s => s[0]), 'all'), objUrl: null, pending: null,
   sleep: { mode: null, end: 0 },
 };
 const cur = () => S.queue[S.idx] || null;
@@ -846,9 +851,11 @@ function firstOf(tasks, onMore) {
     }));
   });
 }
+// Fontes de músicas escolhidas na Início (todas, só Audius ou só Internet Archive)
+const usaAudius = () => S.src !== 'ia', usaIA = () => S.src !== 'audius';
 const genreTasks = (g, page) => [
-  ...(S.src !== 'ia' ? [audiusByGenre(g, page)] : []),
-  ...(S.src !== 'audius' ? [iaByGenre(g, page)] : []),
+  ...(usaAudius() ? [audiusByGenre(g, page)] : []),
+  ...(usaIA() ? [iaByGenre(g, page)] : []),
 ].map(p => p.then(l => shuffleArr(dedupe(l))));
 async function loadGenre(g, page) {
   const r = await Promise.allSettled(genreTasks(g, page));
@@ -939,16 +946,22 @@ function prev() {
   if (S.idx > 0) { S.idx--; start(); } else { audio.currentTime = 0; }
 }
 
-async function refill() {
-  if (S.refilling || !S.ctx || S.ctx.type !== 'genre') return;
-  S.refilling = true;
-  try {
-    S.ctx.page++;
-    const more = await loadGenre(S.ctx.g, S.ctx.page);
-    const have = new Set(S.queue.map(t => t.id));
-    S.queue.push(...more.filter(t => !have.has(t.id)));
-    renderQueue();
-  } catch (e) { console.warn(e); } finally { S.refilling = false; }
+// Uma busca por vez: quem chamar durante a busca espera por ela; se outro gênero começou nesse meio tempo, o resultado é descartado
+function refill() {
+  if (S.refilling) return S.refilling;
+  if (!S.ctx || S.ctx.type !== 'genre') return Promise.resolve();
+  const ctx = S.ctx;
+  S.refilling = (async () => {
+    try {
+      ctx.page++;
+      const more = await loadGenre(ctx.g, ctx.page);
+      if (S.ctx !== ctx) return;
+      const have = new Set(S.queue.map(t => t.id));
+      S.queue.push(...more.filter(t => !have.has(t.id)));
+      renderQueue();
+    } catch (e) { console.warn(e); } finally { S.refilling = null; }
+  })();
+  return S.refilling;
 }
 function maybeRefill() { if (S.infinite && S.ctx && S.queue.length - S.idx <= 6) refill(); }
 
@@ -1147,18 +1160,24 @@ $('qClose').onclick = () => history.back();
 $('qClear').onclick = () => { const t = cur(); S.queue = t ? [t] : []; S.idx = t ? 0 : -1; S.ctx = null; renderQueue(); updateModeIcons(); toast('Fila limpa (a atual continua)'); };
 const seekEl = $('npSeek');
 seekEl.addEventListener('input', () => { seeking = true; const d = S.pending ? cur()?.duration : audio.duration; if (isFinite(d)) $('npCur').textContent = fmt(seekEl.value / 1000 * d); });
+// Ir para um ponto da música (barra do tocador e controles do sistema); antes de tocar, vale para quando começar
+function irPara(seg) {
+  if (S.pending && cur()?.duration) { S.pending.pos = seg; savePos(true); return updateProgress(); }
+  if (isFinite(audio.duration)) audio.currentTime = seg;
+}
 seekEl.addEventListener('change', () => {
-  if (S.pending && cur()?.duration) { S.pending.pos = seekEl.value / 1000 * cur().duration; seeking = false; savePos(true); return updateProgress(); }
-  const d = audio.duration; if (isFinite(d)) audio.currentTime = seekEl.value / 1000 * d; seeking = false;
+  const d = S.pending ? cur()?.duration : audio.duration;
+  if (d && isFinite(d)) irPara(seekEl.value / 1000 * d);
+  seeking = false;
 });
 
 if ('mediaSession' in navigator) {
   const ms = navigator.mediaSession;
-  ms.setActionHandler('play', () => { if (S.pending) start(S.pending.pos); else audio.play(); });
+  ms.setActionHandler('play', () => { if (audio.paused || S.pending || !cur()) togglePlay(); });
   ms.setActionHandler('pause', () => audio.pause());
   ms.setActionHandler('previoustrack', prev);
   ms.setActionHandler('nexttrack', () => next(false));
-  try { ms.setActionHandler('seekto', e => { if (isFinite(audio.duration)) audio.currentTime = e.seekTime; }); } catch {}
+  try { ms.setActionHandler('seekto', e => irPara(e.seekTime)); } catch {}
 }
 addEventListener('keydown', e => {
   if (e.target.closest('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1308,7 +1327,7 @@ async function importFile(file) {
     cleanPls(d.pls).forEach(addPl);
     const hk = new Set(lib.hist.map(h => h.t.id + h.at));
     cleanHist(d.hist).forEach(h => { if (!hk.has(h.t.id + h.at)) { lib.hist.push(h); hk.add(h.t.id + h.at); nH++; } });
-    lib.hist.sort((a, b) => b.at - a.at); lib.hist = lib.hist.slice(0, 300);
+    lib.hist.sort((a, b) => b.at - a.at); lib.hist = lib.hist.slice(0, HIST_MAX);
   }
   lib.save(); renderBib(); renderHome(); refreshFavIcons();
   toast(d.type === 'playlist' ? 'Playlist importada' : `Importado: ${nF} favoritos, ${nP} playlists, ${nH} do histórico`);
@@ -1393,7 +1412,7 @@ $('searchOut').addEventListener('click', e => {
 async function runSearch() {
   const q = $('q').value.trim(); const out = $('searchOut');
   if (!q) { out.innerHTML = searchEmptyHTML(); return; }
-  const key = searchTab + '|' + q;
+  const key = searchTab + '|' + (searchTab === 'radios' ? '' : S.src) + '|' + q;
   if (searchTab === 'minhas') {
     const n = q.toLowerCase();
     const res = local.list.filter(t => (t.title + ' ' + t.artist + ' ' + t.genre).toLowerCase().includes(n));
@@ -1407,7 +1426,7 @@ async function runSearch() {
     if (searchTab === 'radios') res = await radioSearch({ name: q });
     else {
       const tasks = [];
-      if (S.src !== 'ia') tasks.push(audiusSearch(q)); if (S.src !== 'audius') tasks.push(iaSearch(q));
+      if (usaAudius()) tasks.push(audiusSearch(q)); if (usaIA()) tasks.push(iaSearch(q));
       // Mostra a primeira fonte que responder; a outra é acrescentada quando chegar
       res = dedupe(await firstOf(tasks, more => {
         const all = dedupe([...(searchCache[key] || []), ...more]); searchCache[key] = all;
@@ -1421,7 +1440,7 @@ async function runSearch() {
 function showResults(res, emptyMsg = 'Nada encontrado. Tente outras palavras.') {
   const out = $('searchOut');
   if (!res.length) { out.innerHTML = `<div class="empty">${ic('search')}${emptyMsg}</div>`; return; }
-  out.innerHTML = `<p class="muted small">${res.length} resultado${res.length > 1 ? 's' : ''}</p><ul class="list" id="sList"></ul>`;
+  out.innerHTML = `<p class="muted small">${pl(res.length, 'resultado', 'resultados')}</p><ul class="list" id="sList"></ul>`;
   fillList($('sList'), 'search', res, { label: 'Busca: ' + $('q').value.trim() });
 }
 
@@ -1440,7 +1459,7 @@ async function loadRadios(more = false) {
   $('rMore').hidden = true;
   try {
     const res = await radioSearch({ country: radioState.country, state: radioState.country === 'BR' ? radioState.state : '', tag: radioState.tag, name: $('rq').value.trim(), offset: radioState.offset });
-    radioState.offset += 60;
+    radioState.offset += RADIOS_POR_PAGINA;
     const have = new Set(radioState.list.map(t => t.id));
     radioState.list.push(...res.filter(t => !have.has(t.id)));
     if (!radioState.list.length) { ul.innerHTML = `<li class="empty">${ic('radio')}Nenhuma rádio com esses filtros. Tente outro estilo ou “Todos os estados”.</li>`; return; }
@@ -1617,7 +1636,7 @@ enableDrag($('qList'), (a, b) => {
   }, { passive: true });
   ul.addEventListener('touchend', () => {
     if (!li) return; const i = +li.dataset.i; const row = li; li = null;
-    if (dx < -90 && i !== S.idx) { row.classList.add('gone'); setTimeout(() => qRemove(i), 200); }
+    if (dx < -90 && i !== S.idx) { row.classList.add('gone'); const id = S.queue[i]?.id; setTimeout(() => { const j = S.queue.findIndex(t => t.id === id); if (j >= 0 && j !== S.idx) qRemove(j); else renderQueue(); }, 200); }
     else { if (dx < -90) toast('Esta é a música atual'); row.classList.remove('swiping'); row.style.transform = ''; row.style.opacity = ''; }
   });
 })();
