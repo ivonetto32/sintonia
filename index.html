@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- CSP: o script do app é liberado pelo hash (sha256). Ao alterar o script do app, recalcule o hash (ver README.md). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-M1OYMLm2E07g/cs7PvEAOJipXJ+TA+//ihHMrTtzcl0=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-rMvWBJ662cpowk9pE/c6ZBaT1lmQntzHW03YwoTTFIg=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Sintonia</title>
 <meta name="description" content="Músicas gratuitas por gênero, rádios ao vivo e as músicas do seu aparelho.">
@@ -514,7 +514,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 
 <script>
 'use strict';
-const APP_VERSION = '1.3.2';
+const APP_VERSION = '1.3.3';
 const APP_NAME = 'Sintonia';
 
 /* ========== Catálogos ========== */
@@ -557,7 +557,8 @@ const ic = (n, cls = '') => `<svg class="${cls}"><use href="#i-${n}"/></svg>`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
   get(k, d) { try { const v = localStorage.getItem('sintonia.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('sintonia.' + k, JSON.stringify(v)); } catch { toast('Sem espaço para salvar'); } },
+  // Devolve se gravou; se não, avisa (a mensagem de sucesso de quem chamou não aparece por cima)
+  set(k, v) { try { localStorage.setItem('sintonia.' + k, JSON.stringify(v)); return true; } catch { toast('Não foi possível salvar: sem espaço no aparelho.'); return false; } },
 };
 const isRadio = t => t?.kind === 'radio';
 const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
@@ -798,9 +799,10 @@ async function loadLocal() {
     for (const rec of recs) { const t = localTrack(rec); local.list.push(t); local.map.set(rec.id, { rec, t }); }
   } catch (e) { console.warn(e); }
 }
+// Devolve se tirou; se a exclusão no aparelho falhar, a música continua na lista (senão voltaria ao reabrir)
 async function removeLocal(id) {
-  await idb.del(id).catch(() => {});
-  local.map.delete(id); local.list = local.list.filter(t => t.id !== id);
+  try { await idb.del(id); } catch { return false; }
+  local.map.delete(id); local.list = local.list.filter(t => t.id !== id); return true;
 }
 
 /* ========== Biblioteca (favoritos, playlists, histórico) ========== */
@@ -809,15 +811,16 @@ const lib = {
   favs: cleanTracks(store.get('favs', [])),
   pls: cleanPls(store.get('pls', [])),
   hist: cleanHist(store.get('hist', [])).slice(0, HIST_MAX),
-  save() { store.set('favs', this.favs); store.set('pls', this.pls); store.set('hist', this.hist); },
+  save() { const ok = [store.set('favs', this.favs), store.set('pls', this.pls), store.set('hist', this.hist)]; return ok.every(Boolean); },
 };
-function clearHistory() { lib.hist = []; lib.save(); renderHome(); renderBib(); toast('Histórico apagado'); }
+function clearHistory() { lib.hist = []; const ok = lib.save(); renderHome(); renderBib(); if (ok) toast('Histórico apagado'); }
 const isFav = t => !!t && lib.favs.some(f => f.id === t.id);
 function toggleFav(t) {
   if (!t) return;
-  if (isFav(t)) { lib.favs = lib.favs.filter(f => f.id !== t.id); toast('Removido dos favoritos'); }
-  else { lib.favs.unshift(cleanTrack(t)); toast('Adicionado aos favoritos'); }
-  lib.save(); refreshFavIcons(); renderHome(); if (bibView.name === 'favoritos' || bibView.name === 'home') renderBib();
+  let msg;
+  if (isFav(t)) { lib.favs = lib.favs.filter(f => f.id !== t.id); msg = 'Removido dos favoritos'; }
+  else { lib.favs.unshift(cleanTrack(t)); msg = 'Adicionado aos favoritos'; }
+  if (lib.save()) toast(msg); refreshFavIcons(); renderHome(); if (bibView.name === 'favoritos' || bibView.name === 'home') renderBib();
 }
 function addHistory(t) {
   lib.hist = lib.hist.filter(h => !(h.t.id === t.id && Date.now() - h.at < 30 * 60e3));
@@ -1249,7 +1252,7 @@ function trackMenu(t, ctx = {}) {
   if (ctx.list?.startsWith('pl:')) items.push(['Remover da playlist', 'trash', () => plRemove(ctx.list.slice(3), ctx.i), 'danger']);
   if (ctx.list === 'queue') items.push(['Remover da fila', 'trash', () => qRemove(ctx.i), 'danger']);
   if (ctx.list === 'hist') items.push(['Apagar do histórico', 'trash', () => { lib.hist.splice(ctx.i, 1); lib.save(); renderBib(); renderHome(); }, 'danger']);
-  if (t.kind === 'local' && ctx.list === 'locais') items.push(['Remover do app', 'trash', async () => { await removeLocal(t.id); renderBib(); toast('Removida do app (o arquivo original continua no aparelho)'); }, 'danger']);
+  if (t.kind === 'local' && ctx.list === 'locais') items.push(['Remover do app', 'trash', async () => { if (await removeLocal(t.id)) { renderBib(); toast('Removida do app (o arquivo original continua no aparelho)'); } else toast('Não foi possível remover a música do aparelho. Tente de novo.'); }, 'danger']);
   openMenu(t, items);
 }
 
@@ -1266,8 +1269,8 @@ async function newPlaylist(firstTrack) {
   const name = await ask('Nova playlist', '');
   if (!name) return null;
   const p = { id: uid(), name, tracks: firstTrack ? [cleanTrack(firstTrack)] : [], created: Date.now() };
-  lib.pls.unshift(p); lib.save(); renderBib();
-  toast(firstTrack ? `Criada “${name}” com esta música` : `Playlist “${name}” criada`);
+  lib.pls.unshift(p); const ok = lib.save(); renderBib();
+  if (ok) toast(firstTrack ? `Criada “${name}” com esta música` : `Playlist “${name}” criada`);
   return p;
 }
 function playlistPicker(t) {
@@ -1275,14 +1278,14 @@ function playlistPicker(t) {
     ['Nova playlist…', 'plus', () => newPlaylist(t)],
     ...lib.pls.map(p => [`${p.name} (${p.tracks.length})`, 'list', () => {
       if (p.tracks.some(x => x.id === t.id)) return toast('Já está nessa playlist');
-      p.tracks.push(cleanTrack(t)); lib.save(); renderBib(); toast(`Adicionada a “${p.name}”`);
+      p.tracks.push(cleanTrack(t)); const ok = lib.save(); renderBib(); if (ok) toast(`Adicionada a “${p.name}”`);
     }]),
   ]);
 }
-function plRemove(pid, i) { const p = lib.pls.find(x => x.id === pid); if (!p) return; p.tracks.splice(i, 1); lib.save(); renderBib(); toast('Removida da playlist'); }
+function plRemove(pid, i) { const p = lib.pls.find(x => x.id === pid); if (!p) return; p.tracks.splice(i, 1); const ok = lib.save(); renderBib(); if (ok) toast('Removida da playlist'); }
 async function plRename(p) { const n = await ask('Renomear playlist', p.name); if (n) { p.name = n; lib.save(); renderBib(); } }
 function plDelete(p) {
-  openMenu(null, [[`Apagar “${p.name}”`, 'trash', () => { lib.pls = lib.pls.filter(x => x.id !== p.id); lib.save(); bibGo('playlists'); toast('Playlist apagada'); }, 'danger'], ['Cancelar', 'close', null]], 'Apagar a playlist? As músicas não são afetadas.');
+  openMenu(null, [[`Apagar “${p.name}”`, 'trash', () => { lib.pls = lib.pls.filter(x => x.id !== p.id); const ok = lib.save(); bibGo('playlists'); if (ok) toast('Playlist apagada'); }, 'danger'], ['Cancelar', 'close', null]], 'Apagar a playlist? As músicas não são afetadas.');
 }
 
 /* ========== Backup e compartilhamento ========== */
@@ -1329,8 +1332,8 @@ async function importFile(file) {
     cleanHist(d.hist).forEach(h => { if (!hk.has(h.t.id + h.at)) { lib.hist.push(h); hk.add(h.t.id + h.at); nH++; } });
     lib.hist.sort((a, b) => b.at - a.at); lib.hist = lib.hist.slice(0, HIST_MAX);
   }
-  lib.save(); renderBib(); renderHome(); refreshFavIcons();
-  toast(d.type === 'playlist' ? 'Playlist importada' : `Importado: ${nF} favoritos, ${nP} playlists, ${nH} do histórico`);
+  const ok = lib.save(); renderBib(); renderHome(); refreshFavIcons();
+  if (ok) toast(d.type === 'playlist' ? 'Playlist importada' : `Importado: ${nF} favoritos, ${nP} playlists, ${nH} do histórico`);
 }
 $('pickBackup').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
 $('pickFiles').onchange = e => { const f = [...e.target.files]; e.target.value = ''; addLocalFiles(f); };
