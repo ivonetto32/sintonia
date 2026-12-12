@@ -43,7 +43,7 @@ const limpa=x=>JSON.parse(JSON.stringify(x).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g,
     res[nome]={erros};return {p,ctx,r:res[nome]}}
   const ocioso=async p=>{let a="",n=0;for(let i=0;i<80&&n<5;i++){const x=await p.evaluate(()=>document.body.innerText.length+"|"+(window.S?S.queue.length:0));if(x===a)n++;else{n=0;a=x}await p.waitForTimeout(200)}};
   const tela=async(p,sel)=>((await p.textContent(sel).catch(()=>""))||"").replace(/\s+/g," ").trim();
-  const estado=p=>p.evaluate(()=>({fila:S.queue.map(t=>t.id),atual:S.qi,favs:lib.favs.map(t=>t.id),pls:lib.pls.map(x=>({nome:x.name,faixas:x.tracks.map(t=>t.id)})),hist:lib.hist.map(t=>t.id),ls:Object.keys(localStorage).sort()}));
+  const estado=p=>p.evaluate(()=>({fila:S.queue.map(t=>t.id),atual:S.qi,favs:lib.favs.map(t=>t.id),pls:lib.pls.map(x=>({nome:x.name,faixas:x.tracks.map(t=>t.id)})),hist:lib.hist.map(h=>h.t.id),ls:Object.keys(localStorage).sort()}));
   const fim=async x=>{x.r.estado=limpa(await estado(x.p));await x.ctx.close()};
   /* 1. Abre na Início */
   {const x=await abrir("abre");x.r.inicio=await tela(x.p,"#v-inicio");await fim(x)}
@@ -98,6 +98,14 @@ const limpa=x=>JSON.parse(JSON.stringify(x).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g,
     await p.evaluate(()=>{const t={id:"local:teste",kind:"local",title:"Música do aparelho",artist:"Artista Exemplo",url:"",duration:60,genre:"",source:"Aparelho"};local.map.set(t.id,{t});local.list.push(t);idb.del=async()=>{throw new Error("falhou")};
       trackMenu(t,{list:"locais"})});await p.click("#menuBox .item.danger");await ocioso(p);
     x.r.avisos=toasts;x.r.locais=await p.evaluate(()=>local.list.map(t=>t.id));await fim(x)}
+  /* 12. Rádio tocada da Busca, do Histórico e dos quadros da Início: sozinha ou com as outras rádios da lista */
+  {const x=await abrir("radiosListas");const p=x.p;const fila=()=>p.evaluate(()=>({fila:S.queue.map(t=>t.id),atual:S.idx}));
+    const fecha=async()=>{await ocioso(p);if(await p.evaluate(()=>document.querySelector("#np").classList.contains("open")))await p.click("#npClose");await ocioso(p)};
+    await p.click('#tabs [data-tab="buscar"]');await p.click('#searchTabs [data-st="radios"]');await p.fill("#q","exemplo");await p.press("#q","Enter");await ocioso(p);
+    await p.click('#searchOut li >> nth=1 >> [data-act="play"]');await fecha();x.r.busca=await fila();
+    await p.click('#tabs [data-tab="radios"]');await ocioso(p);await p.click('#rList li >> nth=2 >> [data-act="play"]');await fecha();await p.click('#rList li >> nth=3 >> [data-act="play"]');await fecha();
+    await p.click('#tabs [data-tab="inicio"]');await p.evaluate(()=>renderHome());await ocioso(p);await p.click('#recent [data-tile] >> nth=1');await fecha();x.r.inicio=await fila();
+    await p.click('#tabs [data-tab="bib"]');await p.evaluate(()=>bibGo("historico"));await ocioso(p);await p.click('#histList li >> nth=1 >> [data-act="play"]').catch(e=>{});await fecha();x.r.historico=await fila();await fim(x)}
   fs.writeFileSync(SAIDA,JSON.stringify(res,null,1));await b.close();srv.close();
   for(const [k,v] of Object.entries(res))console.log(k,"erros:",v.erros.length,v.erros.slice(0,2).join(" | ").slice(0,300));
 })();

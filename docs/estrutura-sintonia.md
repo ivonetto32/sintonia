@@ -25,7 +25,6 @@ Teste comparativo (`tests/comparativo.js`): roda o mesmo roteiro em duas versõe
 
 ## Perguntas ao usuário [uso]
 
-- Rádio tocada sozinha ou com as outras: sozinha pela lista geral e pelos quadros da Início; com as outras rádios na aba Rádios; com as outras favoritas nos Favoritos.
 - A Ajuda (Para quem publica) diz só "aumente VERSAO no sw.js".
 
 ## Para depois
@@ -54,3 +53,7 @@ Teste comparativo (`tests/comparativo.js`): roda o mesmo roteiro em duas versõe
 - `store.set` e `lib.save` dizem se gravaram; a mensagem de sucesso (favoritar, apagar o histórico, criar e apagar playlist, adicionar e tirar da playlist, importar) só aparece quando gravou. O aviso passa a ser "Não foi possível salvar: sem espaço no aparelho."
 - `removeLocal` diz se tirou: se a exclusão no aparelho falha, a música continua na lista e o aviso é "Não foi possível remover a música do aparelho. Tente de novo."
 - Teste comparativo, cenário 11 (sem espaço no aparelho): antes, "Histórico apagado", "Importado…" e "Removida do app" cobriam a falha; agora só aparecem os avisos de falha. Os outros 10 cenários continuam iguais.
+
+12/12/2026 — decisão do usuário: a rádio toca com as outras rádios da mesma lista em todo lugar, versão 1.3.4.
+- Antes tocava sozinha na Busca, no Histórico (e nas outras listas comuns) e nos quadros da Início; com as outras, só na aba Rádios e nos Favoritos. Agora a lista comum e os quadros usam `playSameKind`, como os Favoritos. As músicas não mudam (no Histórico, continuam tocando sozinhas).
+- Teste comparativo, cenário 12: rádio tocada da Busca, dos quadros da Início e do Histórico; antes a fila tinha só a rádio tocada, agora tem as rádios da lista. Os outros 11 cenários continuam iguais. O teste também passou a registrar o histórico pelo código de cada música (antes saía vazio).
