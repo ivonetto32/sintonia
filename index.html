@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- CSP: o script do app é liberado pelo hash (sha256). Ao alterar o script do app, recalcule o hash (ver README.md). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-RvjKZRa7l3hNBWn9emZAPMF6CF7ADNDlgmBQPPUs2T4=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XPdxzjhFHrSOZLpAIY8Sefkp0jf2sRtOsghUUQFpNrA=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Sintonia</title>
 <meta name="description" content="Músicas gratuitas por gênero, rádios ao vivo e as músicas do seu aparelho.">
@@ -499,7 +499,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
     </details>
     <details id="h-config"><summary>Configuração e privacidade</summary>
       <p>Tudo fica só neste aparelho: fonte escolhida, favoritos, playlists, histórico e músicas adicionadas. Não há servidor próprio nem conta. As buscas vão direto ao Audius, ao Internet Archive e ao Radio Browser.</p>
-      <p><b>Para quem publica</b>: site estático (ex.: GitHub Pages) com index.html, sintonia.webmanifest, sw.js e os ícones .png na mesma pasta. Para lançar nova versão, envie o index.html e aumente <b>VERSAO</b> no sw.js.</p>
+      <p><b>Para quem publica</b>: site estático (ex.: GitHub Pages) com index.html, sintonia.webmanifest, sw.js e os ícones .png na mesma pasta. Para lançar nova versão, rode <code>node ferramentas/versao.js</code> com o número novo (ele troca a versão do app e do sw.js e atualiza a segurança da página) e envie o index.html e o sw.js. Os detalhes estão no README do repositório.</p>
       <div class="btnrow"><button class="btn ghost" id="clearHist">Apagar histórico</button></div>
     </details>
     <p class="muted small" id="helpVersion"></p>
@@ -514,7 +514,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 
 <script>
 'use strict';
-const APP_VERSION = '1.3.4';
+const APP_VERSION = '1.3.5';
 const APP_NAME = 'Sintonia';
 
 /* ========== Catálogos ========== */

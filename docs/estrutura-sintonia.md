@@ -25,7 +25,6 @@ Teste comparativo (`tests/comparativo.js`): roda o mesmo roteiro em duas versõe
 
 ## Perguntas ao usuário [uso]
 
-- A Ajuda (Para quem publica) diz só "aumente VERSAO no sw.js".
 
 ## Para depois
 
@@ -57,3 +56,5 @@ Teste comparativo (`tests/comparativo.js`): roda o mesmo roteiro em duas versõe
 12/12/2026 — decisão do usuário: a rádio toca com as outras rádios da mesma lista em todo lugar, versão 1.3.4.
 - Antes tocava sozinha na Busca, no Histórico (e nas outras listas comuns) e nos quadros da Início; com as outras, só na aba Rádios e nos Favoritos. Agora a lista comum e os quadros usam `playSameKind`, como os Favoritos. As músicas não mudam (no Histórico, continuam tocando sozinhas).
 - Teste comparativo, cenário 12: rádio tocada da Busca, dos quadros da Início e do Histórico; antes a fila tinha só a rádio tocada, agora tem as rádios da lista. Os outros 11 cenários continuam iguais. O teste também passou a registrar o histórico pelo código de cada música (antes saía vazio).
+
+12/12/2026 — decisão do usuário: a Ajuda (Configuração e privacidade, "Para quem publica") passa a dizer para rodar `node ferramentas/versao.js` com o número novo e enviar o index.html e o sw.js, com os detalhes no README. Versão 1.3.5. Teste comparativo: os 12 cenários iguais à 1.3.4.
