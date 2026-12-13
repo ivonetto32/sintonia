@@ -43,7 +43,8 @@ const limpa=x=>JSON.parse(JSON.stringify(x).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g,
     res[nome]={erros};return {p,ctx,r:res[nome]}}
   const ocioso=async p=>{let a="",n=0;for(let i=0;i<80&&n<5;i++){const x=await p.evaluate(()=>document.body.innerText.length+"|"+(window.S?S.queue.length:0));if(x===a)n++;else{n=0;a=x}await p.waitForTimeout(200)}};
   const tela=async(p,sel)=>((await p.textContent(sel).catch(()=>""))||"").replace(/\s+/g," ").trim();
-  const estado=p=>p.evaluate(()=>({fila:S.queue.map(t=>t.id),atual:S.qi,favs:lib.favs.map(t=>t.id),pls:lib.pls.map(x=>({nome:x.name,faixas:x.tracks.map(t=>t.id)})),hist:lib.hist.map(h=>h.t.id),ls:Object.keys(localStorage).sort()}));
+  const estado=p=>p.evaluate(()=>({fila:S.queue.map(t=>t.id),atual:S.qi,favs:lib.favs.map(t=>t.id),pls:lib.pls.map(x=>({nome:x.name,faixas:x.tracks.map(t=>t.id)})),hist:lib.hist.map(h=>h.t.id),ls:Object.keys(localStorage).sort(),
+    gravado:Object.fromEntries(Object.keys(localStorage).sort().map(k=>{let v;try{v=JSON.parse(localStorage.getItem(k))}catch{v=localStorage.getItem(k)}return [k,v]}))}));
   const fim=async x=>{x.r.estado=limpa(await estado(x.p));await x.ctx.close()};
   /* 1. Abre na Início */
   {const x=await abrir("abre");x.r.inicio=await tela(x.p,"#v-inicio");await fim(x)}

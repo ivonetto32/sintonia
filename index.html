@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- CSP: o script do app é liberado pelo hash (sha256). Ao alterar o script do app, recalcule o hash (ver README.md). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XPdxzjhFHrSOZLpAIY8Sefkp0jf2sRtOsghUUQFpNrA=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Uc2zKpw00/irkInI6GOCP8ogyXLICa/T08V2ulY/tJg=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Sintonia</title>
 <meta name="description" content="Músicas gratuitas por gênero, rádios ao vivo e as músicas do seu aparelho.">
@@ -514,7 +514,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 
 <script>
 'use strict';
-const APP_VERSION = '1.3.5';
+const APP_VERSION = '1.3.6';
 const APP_NAME = 'Sintonia';
 
 /* ========== Catálogos ========== */
@@ -593,17 +593,24 @@ const str = (v, max = 300) => typeof v === 'string' ? v.slice(0, max) : typeof v
 const KINDS = new Set(['track', 'radio', 'local']);
 // Cópia de uma faixa só com os campos conhecidos e validados, pronta para guardar; null se não for faixa.
 // Faixa do aparelho guarda só a referência (o arquivo fica no IndexedDB).
+// Formato de uma faixa (música, rádio ou música do aparelho), o mesmo para todas as fontes; uuid só nas rádios
+// (e em cleanTrack, que grava sempre o campo). Cada fonte cuida dos próprios valores.
+function faixa({ id, kind = 'track', title, artist, art = '', url = '', duration = 0, genre = '', source = '', link = '', uuid }) {
+  const f = { id, kind, title, artist, art, url, duration, genre, source, link };
+  if (uuid !== undefined) f.uuid = uuid;
+  return f;
+}
 function cleanTrack(t) {
   if (!t || typeof t !== 'object' || Array.isArray(t)) return null;
   const id = str(t.id, 600), kind = KINDS.has(t.kind) ? t.kind : 'track';
   if (!id) return null;
   const isLocal = kind === 'local';
-  return {
+  return faixa({
     id, kind, title: str(t.title) || 'Sem título', artist: str(t.artist) || SEM_ARTISTA,
     art: isLocal ? '' : safeUrl(t.art), url: isLocal ? '' : safeUrl(t.url),
     duration: Math.max(0, Math.min(Number(t.duration) || 0, 864e3)), genre: str(t.genre, 120), source: str(t.source, 60),
     link: safeUrl(t.link, true), uuid: str(t.uuid, 80),
-  };
+  });
 }
 const cleanTracks = a => Array.isArray(a) ? dedupe(a.slice(0, 5000).map(cleanTrack).filter(Boolean)) : [];
 function cleanPl(p) {
@@ -626,8 +633,8 @@ async function getAudiusHost() {
   catch { audiusHost = 'https://api.audius.co'; }
   return audiusHost;
 }
-const mapAudius = (host, t) => ({
-  id: 'au:' + t.id, kind: 'track', title: t.title, artist: t.user?.name || SEM_ARTISTA,
+const mapAudius = (host, t) => faixa({
+  id: 'au:' + t.id, title: t.title, artist: t.user?.name || SEM_ARTISTA,
   art: safeUrl(t.artwork?.['480x480']) || safeUrl(t.artwork?.['150x150']),
   url: `${host}/v1/tracks/${t.id}/stream?app_name=${APP_NAME}`, duration: t.duration || 0, genre: t.genre || '',
   source: 'Audius', link: typeof t.permalink === 'string' && t.permalink.startsWith('/') ? 'https://audius.co' + t.permalink : 'https://audius.co',
@@ -669,8 +676,8 @@ async function iaExpand(doc, genreName) {
   const files = (meta.files || []).filter(f => /\.mp3$/i.test(f.name) && !/_64kb/i.test(f.name));
   const pref = files.filter(f => f.format === 'VBR MP3');
   const md = meta.metadata || {}; const one = v => Array.isArray(v) ? v[0] : v;
-  return shuffleArr(pref.length ? pref : files).slice(0, 4).map(f => ({
-    id: 'ia:' + id + '/' + f.name, kind: 'track',
+  return shuffleArr(pref.length ? pref : files).slice(0, 4).map(f => faixa({
+    id: 'ia:' + id + '/' + f.name,
     title: f.title || f.name.replace(/\.mp3$/i, '').replace(/^.*\//, '').replace(/_+/g, ' '),
     artist: f.artist || f.creator || one(md.creator) || one(doc.creator) || SEM_ARTISTA,
     art: `https://archive.org/services/img/${encodeURIComponent(id)}`,
@@ -700,7 +707,7 @@ async function rb(path) {
   throw err;
 }
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const mapRadio = s => ({
+const mapRadio = s => faixa({
   id: 'rb:' + s.stationuuid, kind: 'radio', uuid: s.stationuuid, title: (s.name || 'Rádio').trim(),
   artist: [s.state, s.country].filter(Boolean).join(' · ') || 'Rádio ao vivo',
   art: safeUrl(s.favicon), url: safeUrl(s.url_resolved) || safeUrl(s.url),
@@ -762,7 +769,7 @@ function readTags(file) {
   });
 }
 function localTrack(rec) {
-  return { id: rec.id, kind: 'local', title: rec.title, artist: rec.artist, art: rec.pic ? URL.createObjectURL(rec.pic) : '', url: '', duration: rec.duration || 0, genre: rec.genre || '', source: 'Meu aparelho', link: '' };
+  return faixa({ id: rec.id, kind: 'local', title: rec.title, artist: rec.artist, art: rec.pic ? URL.createObjectURL(rec.pic) : '', duration: rec.duration || 0, genre: rec.genre || '', source: 'Meu aparelho' });
 }
 async function addLocalFiles(files) {
   const list = [...files].filter(f => AUDIO_RE.test(f.name) || (f.type || '').startsWith('audio/'));
@@ -811,21 +818,22 @@ const lib = {
   favs: cleanTracks(store.get('favs', [])),
   pls: cleanPls(store.get('pls', [])),
   hist: cleanHist(store.get('hist', [])).slice(0, HIST_MAX),
-  save() { const ok = [store.set('favs', this.favs), store.set('pls', this.pls), store.set('hist', this.hist)]; return ok.every(Boolean); },
+  // Grava só as listas que mudaram ('favs', 'pls', 'hist'); sem nome, as três (importação). Devolve se gravou
+  save(...quais) { return (quais.length ? quais : ['favs', 'pls', 'hist']).map(k => store.set(k, this[k])).every(Boolean); },
 };
-function clearHistory() { lib.hist = []; const ok = lib.save(); renderHome(); renderBib(); if (ok) toast('Histórico apagado'); }
+function clearHistory() { lib.hist = []; const ok = lib.save('hist'); renderHome(); renderBib(); if (ok) toast('Histórico apagado'); }
 const isFav = t => !!t && lib.favs.some(f => f.id === t.id);
 function toggleFav(t) {
   if (!t) return;
   let msg;
   if (isFav(t)) { lib.favs = lib.favs.filter(f => f.id !== t.id); msg = 'Removido dos favoritos'; }
   else { lib.favs.unshift(cleanTrack(t)); msg = 'Adicionado aos favoritos'; }
-  if (lib.save()) toast(msg); refreshFavIcons(); renderHome(); if (bibView.name === 'favoritos' || bibView.name === 'home') renderBib();
+  if (lib.save('favs')) toast(msg); refreshFavIcons(); renderHome(); if (bibView.name === 'favoritos' || bibView.name === 'home') renderBib();
 }
 function addHistory(t) {
   lib.hist = lib.hist.filter(h => !(h.t.id === t.id && Date.now() - h.at < 30 * 60e3));
   lib.hist.unshift({ t: cleanTrack(t), at: Date.now() });
-  lib.hist = lib.hist.slice(0, HIST_MAX); lib.save();
+  lib.hist = lib.hist.slice(0, HIST_MAX); lib.save('hist');
 }
 // Faixas locais guardadas em favoritos/playlists são religadas ao arquivo do aparelho
 const resolve = t => t.kind === 'local' ? (local.map.get(t.id)?.t || { ...t, missing: true }) : t;
@@ -874,7 +882,7 @@ function mixIntoQueue(more) {
     const at = S.idx + 1 + Math.floor(Math.random() * (S.queue.length - S.idx));
     S.queue.splice(at, 0, t);
   }
-  renderQueue();
+  filaMudou();
 }
 
 async function startGenre(g) {
@@ -923,7 +931,7 @@ async function start(pos = 0) {
     audio.currentTime = pos;
     audio.addEventListener('loadedmetadata', () => { if (cur() === t && audio.currentTime < 1) audio.currentTime = pos; }, { once: true });
   }
-  updateNow(); renderQueue(); addHistory(t);
+  updateNow(); filaMudou(); addHistory(t);
   if (isRadio(t)) radioClick(t);
   try { await audio.play(); } catch (e) { if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') onError(); }
   maybeRefill();
@@ -961,7 +969,7 @@ function refill() {
       if (S.ctx !== ctx) return;
       const have = new Set(S.queue.map(t => t.id));
       S.queue.push(...more.filter(t => !have.has(t.id)));
-      renderQueue();
+      filaMudou();
     } catch (e) { console.warn(e); } finally { S.refilling = null; }
   })();
   return S.refilling;
@@ -993,12 +1001,12 @@ audio.addEventListener('loadedmetadata', updateProgress);
 function playNext(t) {
   t = resolve(t); if (t.missing) return toast('Música não disponível neste aparelho');
   if (!cur()) return playList([t], 0);
-  S.queue.splice(S.idx + 1, 0, t); renderQueue(); toast('Vai tocar a seguir');
+  S.queue.splice(S.idx + 1, 0, t); filaMudou(); toast('Vai tocar a seguir');
 }
 function addToQueue(t) {
   t = resolve(t); if (t.missing) return toast('Música não disponível neste aparelho');
   if (!cur()) return playList([t], 0);
-  S.queue.push(t); renderQueue(); toast('Adicionada ao fim da fila');
+  S.queue.push(t); filaMudou(); toast('Adicionada ao fim da fila');
 }
 
 /* ========== Continuar de onde parou ========== */
@@ -1041,7 +1049,7 @@ function restoreSession() {
   const sp = store.get('sessaoPos', null);
   const pos = sp && sp.id === q[idx].id && !isRadio(q[idx]) ? Math.max(0, Number(sp.pos) || 0) : 0;
   S.pending = { pos };
-  updateNow(); renderQueue();
+  updateNow(); filaMudou();
   toast(pos > 5 ? `Toque ▶ para continuar de ${fmt(pos)}` : 'Toque ▶ para continuar de onde parou');
 }
 
@@ -1152,7 +1160,7 @@ $('npClose').onclick = () => history.back();
 $('miniPlay').onclick = togglePlay; $('btnPlay').onclick = togglePlay;
 $('btnNext').onclick = () => next(false); $('btnPrev').onclick = prev;
 $('miniFav').onclick = () => toggleFav(cur()); $('npFav').onclick = () => toggleFav(cur());
-$('btnShuffle').onclick = () => { S.shuffle = !S.shuffle; store.set('shuffle', S.shuffle); if (S.shuffle) { shuffleRest(); renderQueue(); } updateModeIcons(); toast(S.shuffle ? 'Aleatório ligado' : 'Aleatório desligado'); };
+$('btnShuffle').onclick = () => { S.shuffle = !S.shuffle; store.set('shuffle', S.shuffle); if (S.shuffle) { shuffleRest(); filaMudou(); } updateModeIcons(); toast(S.shuffle ? 'Aleatório ligado' : 'Aleatório desligado'); };
 $('btnRepeat').onclick = () => { S.repeat = { off: 'all', all: 'one', one: 'off' }[S.repeat]; store.set('repeat', S.repeat); updateModeIcons(); toast($('btnRepeat').title); };
 $('btnInf').onclick = () => { S.infinite = !S.infinite; store.set('infinite', S.infinite); updateModeIcons(); toast(S.infinite ? 'Rádio infinita ligada' : 'Rádio infinita desligada: para no fim da fila'); if (S.infinite) maybeRefill(); };
 $('btnTimer').onclick = timerMenu;
@@ -1160,7 +1168,7 @@ $('btnAddPl').onclick = () => cur() && playlistPicker(cur());
 $('npMore').onclick = () => cur() && trackMenu(cur(), { inNP: true });
 $('btnQueue').onclick = () => { renderQueue(); qs.classList.add('open'); history.pushState({ sheet: 'q' }, ''); setTimeout(() => $('qList').querySelector('.now')?.scrollIntoView({ block: 'center' }), 300); };
 $('qClose').onclick = () => history.back();
-$('qClear').onclick = () => { const t = cur(); S.queue = t ? [t] : []; S.idx = t ? 0 : -1; S.ctx = null; renderQueue(); updateModeIcons(); toast('Fila limpa (a atual continua)'); };
+$('qClear').onclick = () => { const t = cur(); S.queue = t ? [t] : []; S.idx = t ? 0 : -1; S.ctx = null; filaMudou(); updateModeIcons(); toast('Fila limpa (a atual continua)'); };
 const seekEl = $('npSeek');
 seekEl.addEventListener('input', () => { seeking = true; const d = S.pending ? cur()?.duration : audio.duration; if (isFinite(d)) $('npCur').textContent = fmt(seekEl.value / 1000 * d); });
 // Ir para um ponto da música (barra do tocador e controles do sistema); antes de tocar, vale para quando começar
@@ -1253,7 +1261,7 @@ function trackMenu(t, ctx = {}) {
   if (link) items.push([isRadio(t) ? 'Abrir site da rádio' : 'Abrir na fonte', 'open', () => window.open(link, '_blank', 'noopener,noreferrer')]);
   if (ctx.list?.startsWith('pl:')) items.push(['Remover da playlist', 'trash', () => plRemove(ctx.list.slice(3), ctx.i), 'danger']);
   if (ctx.list === 'queue') items.push(['Remover da fila', 'trash', () => qRemove(ctx.i), 'danger']);
-  if (ctx.list === 'hist') items.push(['Apagar do histórico', 'trash', () => { lib.hist.splice(ctx.i, 1); lib.save(); renderBib(); renderHome(); }, 'danger']);
+  if (ctx.list === 'hist') items.push(['Apagar do histórico', 'trash', () => { lib.hist.splice(ctx.i, 1); lib.save('hist'); renderBib(); renderHome(); }, 'danger']);
   if (t.kind === 'local' && ctx.list === 'locais') items.push(['Remover do app', 'trash', async () => { if (await removeLocal(t.id)) { renderBib(); toast('Removida do app (o arquivo original continua no aparelho)'); } else toast('Não foi possível remover a música do aparelho. Tente de novo.'); }, 'danger']);
   openMenu(t, items);
 }
@@ -1271,7 +1279,7 @@ async function newPlaylist(firstTrack) {
   const name = await ask('Nova playlist', '');
   if (!name) return null;
   const p = { id: uid(), name, tracks: firstTrack ? [cleanTrack(firstTrack)] : [], created: Date.now() };
-  lib.pls.unshift(p); const ok = lib.save(); renderBib();
+  lib.pls.unshift(p); const ok = lib.save('pls'); renderBib();
   if (ok) toast(firstTrack ? `Criada “${name}” com esta música` : `Playlist “${name}” criada`);
   return p;
 }
@@ -1280,14 +1288,14 @@ function playlistPicker(t) {
     ['Nova playlist…', 'plus', () => newPlaylist(t)],
     ...lib.pls.map(p => [`${p.name} (${p.tracks.length})`, 'list', () => {
       if (p.tracks.some(x => x.id === t.id)) return toast('Já está nessa playlist');
-      p.tracks.push(cleanTrack(t)); const ok = lib.save(); renderBib(); if (ok) toast(`Adicionada a “${p.name}”`);
+      p.tracks.push(cleanTrack(t)); const ok = lib.save('pls'); renderBib(); if (ok) toast(`Adicionada a “${p.name}”`);
     }]),
   ]);
 }
-function plRemove(pid, i) { const p = lib.pls.find(x => x.id === pid); if (!p) return; p.tracks.splice(i, 1); const ok = lib.save(); renderBib(); if (ok) toast('Removida da playlist'); }
-async function plRename(p) { const n = await ask('Renomear playlist', p.name); if (n) { p.name = n; lib.save(); renderBib(); } }
+function plRemove(pid, i) { const p = lib.pls.find(x => x.id === pid); if (!p) return; p.tracks.splice(i, 1); const ok = lib.save('pls'); renderBib(); if (ok) toast('Removida da playlist'); }
+async function plRename(p) { const n = await ask('Renomear playlist', p.name); if (n) { p.name = n; lib.save('pls'); renderBib(); } }
 function plDelete(p) {
-  openMenu(null, [[`Apagar “${p.name}”`, 'trash', () => { lib.pls = lib.pls.filter(x => x.id !== p.id); const ok = lib.save(); bibGo('playlists'); if (ok) toast('Playlist apagada'); }, 'danger'], ['Cancelar', 'close', null]], 'Apagar a playlist? As músicas não são afetadas.');
+  openMenu(null, [[`Apagar “${p.name}”`, 'trash', () => { lib.pls = lib.pls.filter(x => x.id !== p.id); const ok = lib.save('pls'); bibGo('playlists'); if (ok) toast('Playlist apagada'); }, 'danger'], ['Cancelar', 'close', null]], 'Apagar a playlist? As músicas não são afetadas.');
 }
 
 /* ========== Backup e compartilhamento ========== */
@@ -1489,7 +1497,9 @@ function whenLabel(ts) {
   return diff === 0 ? 'Hoje ' + hm : diff === 1 ? 'Ontem ' + hm : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + hm;
 }
 function renderBib() {
-  const w = $('bibWrap'); const v = bibView.name;
+  // Playlist que não existe mais: mostra a lista de playlists (sem mudar de tela dentro do desenho)
+  const w = $('bibWrap'); let v = bibView.name;
+  if (v === 'pl' && !lib.pls.some(x => x.id === bibView.arg)) v = 'playlists';
   const back = `<button class="back" data-bib="home">${ic('back')}Biblioteca</button>`;
   if (v === 'home') {
     const nTracks = lib.pls.reduce((a, p) => a + p.tracks.length, 0);
@@ -1524,7 +1534,7 @@ function renderBib() {
     return;
   }
   if (v === 'pl') {
-    const p = lib.pls.find(x => x.id === bibView.arg); if (!p) return bibGo('playlists');
+    const p = lib.pls.find(x => x.id === bibView.arg);
     const dur = p.tracks.reduce((a, t) => a + (t.duration || 0), 0);
     w.innerHTML = `<button class="back" data-bib="playlists">${ic('back')}Playlists</button>
       <div class="plhead"><div class="art">${ic('list')}</div><div style="min-width:0"><h1>${esc(p.name)}</h1><div class="muted small">${pl(p.tracks.length, 'música', 'músicas')}${dur ? ' · ' + fmt(dur) : ''}</div></div></div>
@@ -1538,7 +1548,7 @@ function renderBib() {
       ${p.tracks.length > 1 ? '<p class="qhint" style="text-align:left">Arraste ☰ para mudar a ordem.</p>' : ''}
       <ul class="list" id="plTracks"></ul>`;
     if (!p.tracks.length) $('plTracks').innerHTML = `<li class="empty">${ic('plus')}Playlist vazia. Use ⋮ › Adicionar à playlist em qualquer música.</li>`;
-    else { fillList($('plTracks'), 'pl:' + p.id, p.tracks, { drag: true, label: p.name, onPlay: i => playList(p.tracks, i, null, p.name) }); enableDrag($('plTracks'), (a, b) => { const [m] = p.tracks.splice(a, 1); p.tracks.splice(b, 0, m); lib.save(); renderBib(); }); }
+    else { fillList($('plTracks'), 'pl:' + p.id, p.tracks, { drag: true, label: p.name, onPlay: i => playList(p.tracks, i, null, p.name) }); enableDrag($('plTracks'), (a, b) => { const [m] = p.tracks.splice(a, 1); p.tracks.splice(b, 0, m); lib.save('pls'); renderBib(); }); }
     return;
   }
   if (v === 'historico') {
@@ -1594,8 +1604,9 @@ $('v-bib').addEventListener('click', async e => {
 });
 
 /* ========== Fila ========== */
+// A fila mudou: grava a sessão (para continuar de onde parou) e redesenha a lista
+function filaMudou() { saveSession(); renderQueue(); }
 function renderQueue() {
-  saveSession();
   const ul = $('qList');
   if (!S.queue.length) { ul.innerHTML = `<li class="empty">${ic('queue')}A fila está vazia.</li>`; return; }
   fillList(ul, 'queue', S.queue, { drag: true, noFav: true, onPlay: i => { S.idx = i; start(); } });
@@ -1603,7 +1614,7 @@ function renderQueue() {
 }
 function qRemove(i) {
   if (i === S.idx) { toast('Esta é a música atual'); return; }
-  S.queue.splice(i, 1); if (i < S.idx) S.idx--; renderQueue();
+  S.queue.splice(i, 1); if (i < S.idx) S.idx--; filaMudou();
 }
 // Arrastar para reordenar (☰) e deslizar para remover
 function enableDrag(ul, onMove) {
@@ -1628,7 +1639,7 @@ function enableDrag(ul, onMove) {
 }
 enableDrag($('qList'), (a, b) => {
   const curT = cur(); const [m] = S.queue.splice(a, 1); S.queue.splice(b, 0, m);
-  S.idx = S.queue.indexOf(curT); renderQueue();
+  S.idx = S.queue.indexOf(curT); filaMudou();
 });
 // Deslizar para a esquerda remove da fila
 (() => {

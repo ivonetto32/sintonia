@@ -28,9 +28,6 @@ Teste comparativo (`tests/comparativo.js`): roda o mesmo roteiro em duas versõe
 
 ## Para depois
 
-- `renderQueue` grava a sessão (1574) e `renderBib` muda de tela (1503): desenhar a tela não deveria mudar o estado.
-- `lib.save()` (809) grava favoritos, playlists e histórico juntos a cada música tocada.
-- O formato do objeto de faixa é montado em cinco lugares (`mapAudius`, `iaExpand`, `mapRadio`, `localTrack`, `cleanTrack`).
 
 ## Casos especiais mantidos
 
@@ -58,3 +55,9 @@ Teste comparativo (`tests/comparativo.js`): roda o mesmo roteiro em duas versõe
 - Teste comparativo, cenário 12: rádio tocada da Busca, dos quadros da Início e do Histórico; antes a fila tinha só a rádio tocada, agora tem as rádios da lista. Os outros 11 cenários continuam iguais. O teste também passou a registrar o histórico pelo código de cada música (antes saía vazio).
 
 12/12/2026 — decisão do usuário: a Ajuda (Configuração e privacidade, "Para quem publica") passa a dizer para rodar `node ferramentas/versao.js` com o número novo e enviar o index.html e o sw.js, com os detalhes no README. Versão 1.3.5. Teste comparativo: os 12 cenários iguais à 1.3.4.
+
+12/12/2026 — as três melhorias de "Para depois", versão 1.3.6 (sem mudança na tela).
+- Gravar só o que mudou: `lib.save('favs' | 'pls' | 'hist')`; sem nome, as três (importação). Antes, cada música tocada regravava também favoritos e playlists. Conferido que toda mudança nas listas grava a sua lista no mesmo lugar. Teste: o que fica gravado é igual, contando como vazia a lista que nunca mudou e por isso não é gravada (o app já a lê como vazia).
+- Desenhar sem mudar o estado: `filaMudou()` grava a sessão e redesenha a fila onde a fila ou a posição mudam; `renderQueue()` só desenha (abrir a fila não grava mais a sessão à toa). `renderBib()` não navega mais: playlist que não existe mais mostra a lista de playlists.
+- Formato da faixa: `faixa()` define os campos e os valores padrão; `cleanTrack`, `mapAudius`, `iaExpand`, `mapRadio` e `localTrack` usam a função. Conferido: as cinco devolvem o mesmo para 15 entradas de teste, inclusive a ordem dos campos gravados.
+- Teste comparativo: passa a registrar também o que fica gravado no aparelho. Nos cenários 6 e 7 (corridas da rádio infinita), a ordem da fila depende de qual fonte simulada responde primeiro e às vezes varia entre rodadas, na versão antiga e na nova; o resultado conferido nesses cenários é o que o teste mede (a fila segue; nada do gênero antigo).
