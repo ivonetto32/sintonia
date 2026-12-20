@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- CSP: o script do app é liberado pelo hash (sha256). Ao alterar o script do app, recalcule o hash (ver README.md). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-aw8W3bvQmoXkSl9lqjlTFPMa3XXCf9KUEMUxLoNnA/k=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fUDBDZFnaMiOpzV+YMOb4YFTJaPTay7KJC2bmnj75Z4=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Sintonia</title>
 <meta name="description" content="Músicas gratuitas por gênero, rádios ao vivo e as músicas do seu aparelho.">
@@ -470,7 +470,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
     </details>
     <details id="h-volume"><summary>Som baixo na caixa de som</summary>
       <p>Se o som fica baixo no alto-falante ou numa caixa de som, toque em <b>Volume</b> em Tocando agora e escolha <b>Reforçado</b> ou <b>Máximo</b>. O app passa o som por um compressor, que sobe as partes mais baixas da música sem distorcer: fica mais alto com o mesmo volume do celular. Nos fones, <b>Normal</b> costuma bastar.</p>
-      <p>Funciona nas músicas do Audius, do Internet Archive e do aparelho, e na maioria das rádios. A rádio que não permite toca no volume normal, com um aviso. No iPhone a opção não aparece: o iOS para esse tipo de som com a tela bloqueada.</p>
+      <p>Funciona nas músicas do Audius, do Internet Archive e do aparelho, e na maioria das rádios. A rádio que não permite toca no volume normal: aparece um aviso e o botão mostra <b>Sem reforço</b> enquanto ela toca. No iPhone a opção não aparece: o iOS para esse tipo de som com a tela bloqueada.</p>
     </details>
     <details id="h-minhas"><summary>Músicas do seu aparelho</summary>
       <ul>
@@ -522,7 +522,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 
 <script>
 'use strict';
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 const APP_NAME = 'Sintonia';
 
 /* ========== Catálogos ========== */
@@ -975,17 +975,22 @@ function escolherReforco(n) {
   const pos = isRadio(t) ? 0 : audio.currentTime || 0;
   if (audio.paused) { S.pending = { pos }; updateProgress(); } else start(pos);
 }
+// A faixa atual não aceitou o reforço e toca no volume normal (o botão diz isso, em vez do nível escolhido)
+const tocaSemReforco = () => reforcoLigado() && !!cur() && som.semReforco.has(cur().id);
 function updateVolUI() {
+  const sem = tocaSemReforco();
   $('btnVol').hidden = !podeReforcar;
-  $('btnVol').classList.toggle('on', reforcoLigado());
-  $('volLbl').textContent = reforcoLigado() ? REFORCO_NOME[S.reforco] : 'Volume';
+  $('btnVol').classList.toggle('on', reforcoLigado() && !sem);
+  $('volLbl').textContent = sem ? 'Sem reforço' : reforcoLigado() ? REFORCO_NOME[S.reforco] : 'Volume';
 }
 function volMenu() {
+  const titulo = !tocaSemReforco() ? 'Volume do app'
+    : `${isRadio(cur()) ? 'Esta rádio não aceita' : 'Esta música não aceita'} o volume reforçado e toca no volume normal. O nível escolhido vale para as outras.`;
   openMenu(null, [
     ['Normal', 'vol', () => escolherReforco('normal'), S.reforco === 'normal' ? 'sel' : ''],
     ['Reforçado (mais alto)', 'vol', () => escolherReforco('alto'), S.reforco === 'alto' ? 'sel' : ''],
     ['Máximo', 'vol', () => escolherReforco('maximo'), S.reforco === 'maximo' ? 'sel' : ''],
-  ], 'Volume do app');
+  ], titulo);
 }
 
 function playList(list, i, ctx = null, label = '') {
@@ -1214,7 +1219,7 @@ function updateNow() {
   $('npCtx').textContent = S.ctxLabel || (isRadio(t) ? 'Rádio ao vivo' : 'Tocando agora');
   const live = isRadio(t);
   $('npSeekBox').hidden = live; $('npLiveBox').hidden = !live;
-  refreshFavIcons(); updatePlayIcons(); updateModeIcons(); updateProgress();
+  refreshFavIcons(); updatePlayIcons(); updateModeIcons(); updateProgress(); updateVolUI();
   document.title = `${t.title} · Sintonia`;
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: S.ctxLabel || t.source || 'Sintonia', artwork: t.art ? [{ src: t.art, sizes: '480x480' }] : [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
