@@ -68,3 +68,7 @@ Teste comparativo (`tests/comparativo.js`): roda o mesmo roteiro em duas versõe
 - Em Normal nada muda: elemento comum, sem `crossOrigin` e sem Web Audio. Um elemento ligado ao Web Audio não toca mais direto, por isso `trocarElemento()` põe um novo com os mesmos ouvintes (`ouvirAudio`). `S.carga` faz o `play()` recusado de uma faixa já trocada ser ignorado.
 - No iPhone a opção não aparece (o iOS para o Web Audio com a tela bloqueada).
 - Testes: comparativo (12 cenários iguais à 1.3.6); teste próprio com fontes simuladas de outra origem, com e sem CORS (nível de saída, troca no meio da música, rádio sem CORS, timer, pausa, preferência gravada, iPhone).
+
+20/12/2026 — o usuário não notou diferença numa rádio ao vivo, versão 1.4.1.
+- Conferido com 16 rádios brasileiras populares: nas que abriram, o reforço liga e sobe o som (3,5 a 7 dB nas gravações). Causa provável: a rádio dele não libera o som (CORS), toca no volume normal, e o botão continuava escrito "Reforçado".
+- Agora o botão mostra **Sem reforço** enquanto toca uma faixa que não aceitou o reforço, e o menu explica. Teste do reforço e teste comparativo (12 cenários iguais à 1.4.0).
