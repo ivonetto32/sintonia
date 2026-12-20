@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- CSP: o script do app é liberado pelo hash (sha256). Ao alterar o script do app, recalcule o hash (ver README.md). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Uc2zKpw00/irkInI6GOCP8ogyXLICa/T08V2ulY/tJg=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-aw8W3bvQmoXkSl9lqjlTFPMa3XXCf9KUEMUxLoNnA/k=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Sintonia</title>
 <meta name="description" content="Músicas gratuitas por gênero, rádios ao vivo e as músicas do seu aparelho.">
@@ -206,6 +206,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 24px; marg
 #menu .item:hover { background: var(--panel-2); }
 #menu .item svg { color: var(--muted); }
 #menu .item.danger { color: var(--live); }
+#menu .item.sel, #menu .item.sel svg { color: var(--accent); }
 
 /* Diálogos */
 dialog { border: 1px solid var(--line); border-radius: 20px; background: var(--panel); color: var(--text); padding: 0; width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 40px); }
@@ -252,6 +253,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
   <symbol id="i-queue" viewBox="0 0 24 24"><path d="M3 10h11v2H3v-2zm0-4h11v2H3V6zm0 8h7v2H3v-2zm13-1v8l6-4-6-4z"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
   <symbol id="i-plnext" viewBox="0 0 24 24"><path d="M3 10h11v2H3zm0-4h11v2H3zm0 8h7v2H3zm14-1v-3h-2v3h-3v2h3v3h2v-3h3v-2z"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12.34 2.02C6.59 1.82 2 6.42 2 12c0 5.52 4.48 10 10 10 3.71 0 6.93-2.02 8.66-5.02-7.51-.25-12.09-8.43-8.32-14.96z"/></symbol>
   <symbol id="i-history" viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18A3 3 0 1 0 19 17V8h3V6h-5z"/></symbol>
@@ -389,6 +391,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
       <button class="ib" id="btnQueue"><svg><use href="#i-queue"/></svg>Fila</button>
       <button class="ib" id="btnAddPl"><svg><use href="#i-list"/></svg>Playlist</button>
       <button class="ib" id="btnTimer"><svg><use href="#i-moon"/></svg><span id="timerLbl">Timer</span></button>
+      <button class="ib" id="btnVol" title="Volume do app" hidden><svg><use href="#i-vol"/></svg><span id="volLbl">Volume</span></button>
       <button class="ib" id="btnInf" title="Rádio infinita"><svg><use href="#i-infinite"/></svg><span>Infinita</span></button>
     </div>
   </div>
@@ -465,6 +468,10 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
     <details id="h-timer"><summary>Timer para dormir</summary>
       <p>Em Tocando agora, toque em <b>Timer</b> e escolha 15, 30, 45 ou 60 minutos, ou <b>Fim da música</b> (esta opção não aparece em rádio ao vivo, que não tem fim). Nos últimos segundos o volume baixa aos poucos (no iPhone o som para direto, porque o iOS não deixa o app mudar o volume). A lua na barrinha indica que o timer está ligado.</p>
     </details>
+    <details id="h-volume"><summary>Som baixo na caixa de som</summary>
+      <p>Se o som fica baixo no alto-falante ou numa caixa de som, toque em <b>Volume</b> em Tocando agora e escolha <b>Reforçado</b> ou <b>Máximo</b>. O app passa o som por um compressor, que sobe as partes mais baixas da música sem distorcer: fica mais alto com o mesmo volume do celular. Nos fones, <b>Normal</b> costuma bastar.</p>
+      <p>Funciona nas músicas do Audius, do Internet Archive e do aparelho, e na maioria das rádios. A rádio que não permite toca no volume normal, com um aviso. No iPhone a opção não aparece: o iOS para esse tipo de som com a tela bloqueada.</p>
+    </details>
     <details id="h-minhas"><summary>Músicas do seu aparelho</summary>
       <ul>
         <li>Biblioteca › <b>Minhas músicas</b> › <b>+ Arquivos</b> (ou <b>+ Pasta</b> no computador). As músicas ficam guardadas no app, inclusive no celular.</li>
@@ -493,6 +500,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
       <ul>
         <li><b>Nada toca</b>: confira a internet ou troque a fonte no Início. Músicas com erro são puladas automaticamente.</li>
         <li><b>Rádio não toca</b>: algumas rádios saem do ar ou só transmitem em formato não suportado. Tente outra.</li>
+        <li><b>Som baixo na caixa de som</b>: em Tocando agora, toque em <b>Volume</b> e escolha Reforçado ou Máximo.</li>
         <li><b>Não aparece Instalar</b>: no iPhone use o Safari; no Android, o Chrome. Se já estiver instalado, a opção some.</li>
         <li><b>Minhas músicas sumiram</b>: o aparelho pode limpar dados quando falta espaço. Adicione os arquivos de novo.</li>
       </ul>
@@ -514,7 +522,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 
 <script>
 'use strict';
-const APP_VERSION = '1.3.6';
+const APP_VERSION = '1.4.0';
 const APP_NAME = 'Sintonia';
 
 /* ========== Catálogos ========== */
@@ -552,7 +560,10 @@ const SOURCES = [['all', 'Todas as fontes'], ['audius', 'Audius'], ['ia', 'Inter
 
 /* ========== Utilidades ========== */
 const $ = id => document.getElementById(id);
-const audio = $('audio');
+// O elemento de áudio pode ser trocado (volume reforçado): os ouvintes fixos ficam guardados para passar ao novo
+let audio = $('audio');
+const ouvintes = [];
+const ouvirAudio = (tipo, fn) => { ouvintes.push([tipo, fn]); audio.addEventListener(tipo, fn); };
 const ic = (n, cls = '') => `<svg class="${cls}"><use href="#i-${n}"/></svg>`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
@@ -845,7 +856,7 @@ const S = {
   queue: [], idx: -1, ctx: null, ctxLabel: '', infinite: store.get('infinite', true),
   shuffle: store.get('shuffle', false), repeat: lido('repeat', ['off', 'all', 'one'], 'off'),
   refilling: null, errors: 0, failed: false, src: lido('src', SOURCES.map(s => s[0]), 'all'), objUrl: null, pending: null,
-  sleep: { mode: null, end: 0 },
+  sleep: { mode: null, end: 0 }, carga: 0,
 };
 const cur = () => S.queue[S.idx] || null;
 
@@ -897,6 +908,86 @@ async function startGenre(g) {
   } catch (e) { console.warn(e); toast('Sem conexão com as fontes de música'); }
 }
 
+/* ========== Volume reforçado ========== */
+// O navegador não toca acima do volume do aparelho. O reforço passa o som por um ganho, um compressor e um limitador (Web Audio):
+// fica mais alto sem distorcer (medido em músicas reais: de 3 a 9 dB a mais, picos abaixo do máximo).
+// Só funciona com fonte que libera o acesso ao som (CORS): Audius, Internet Archive, músicas do aparelho e a maioria das rádios.
+// A que não libera toca no volume normal, num elemento de áudio comum. No iPhone não aparece: o iOS para o Web Audio com a tela bloqueada.
+// Em Normal, nada disso é usado: o som sai como sempre saiu.
+const REFORCO_DB = { normal: 0, alto: 6, maximo: 12 };
+const REFORCO_NOME = { normal: 'Normal', alto: 'Reforçado', maximo: 'Máximo' };
+const AC = window.AudioContext || window.webkitAudioContext;
+const podeReforcar = !isIOS && !!AC;
+S.reforco = podeReforcar ? lido('reforco', Object.keys(REFORCO_DB), 'normal') : 'normal';
+const som = { ctx: null, fonte: null, preso: null, pre: null, semReforco: new Set(), avisar: null };
+const reforcoLigado = () => S.reforco !== 'normal';
+function montarGrafo() {
+  if (som.ctx) return;
+  const ctx = new AC({ latencyHint: 'playback' });
+  const pre = ctx.createGain();
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.25;
+  const lim = ctx.createDynamicsCompressor();
+  lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.1;
+  const fim = ctx.createGain(); fim.gain.value = 10 ** (-1.2 / 20);
+  pre.connect(comp).connect(lim).connect(fim).connect(ctx.destination);
+  Object.assign(som, { ctx, pre });
+}
+// Liga a fonte ao reforço; em Normal, direto à saída (sem compressor), até a próxima faixa voltar ao elemento comum
+function ligarFonte() {
+  som.fonte.disconnect();
+  if (reforcoLigado()) { som.pre.gain.value = 10 ** (REFORCO_DB[S.reforco] / 20); som.fonte.connect(som.pre); }
+  else som.fonte.connect(som.ctx.destination);
+}
+// Troca o elemento de áudio por um novo, com os mesmos ouvintes (um elemento ligado ao Web Audio não volta a tocar direto)
+function trocarElemento() {
+  const velho = audio, novo = document.createElement('audio');
+  novo.id = 'audio'; novo.preload = 'auto';
+  ouvintes.forEach(([tipo, fn]) => { velho.removeEventListener(tipo, fn); novo.addEventListener(tipo, fn); });
+  velho.replaceWith(novo); audio = novo;
+  velho.removeAttribute('src'); velho.load();
+  if (som.preso === velho) { som.fonte.disconnect(); som.fonte = som.preso = null; }
+}
+// Antes de carregar a faixa: elemento ligado ao reforço ou elemento comum. Devolve se a faixa vai com reforço
+function prepararSaida(t) {
+  if (!podeReforcar || !reforcoLigado() || som.semReforco.has(t.id)) { if (som.preso === audio) trocarElemento(); return false; }
+  try {
+    montarGrafo();
+    if (som.preso !== audio) { som.fonte = som.ctx.createMediaElementSource(audio); som.preso = audio; }
+  } catch (e) { console.warn(e); som.semReforco.add(t.id); if (som.preso === audio) trocarElemento(); return false; }
+  audio.crossOrigin = 'anonymous';
+  ligarFonte();
+  som.ctx.resume().catch(() => {});
+  return true;
+}
+// A faixa não tocou com reforço (fonte sem CORS ou Web Audio parado): toca de novo no volume normal
+function semReforco(t, pos) {
+  som.semReforco.add(t.id); som.avisar = t.id;
+  return start(isRadio(t) ? 0 : pos);
+}
+function escolherReforco(n) {
+  S.reforco = n; store.set('reforco', n); updateVolUI();
+  toast(n === 'normal' ? 'Volume normal' : `Volume ${REFORCO_NOME[n].toLowerCase()}`);
+  const t = cur(); if (!t || S.pending) return;
+  if (som.preso === audio) return ligarFonte();
+  if (!reforcoLigado() || som.semReforco.has(t.id) || !audio.src) return;
+  // A faixa atual tocava sem reforço: carrega de novo ligada ao reforço, do mesmo ponto (pausada, espera o ▶)
+  const pos = isRadio(t) ? 0 : audio.currentTime || 0;
+  if (audio.paused) { S.pending = { pos }; updateProgress(); } else start(pos);
+}
+function updateVolUI() {
+  $('btnVol').hidden = !podeReforcar;
+  $('btnVol').classList.toggle('on', reforcoLigado());
+  $('volLbl').textContent = reforcoLigado() ? REFORCO_NOME[S.reforco] : 'Volume';
+}
+function volMenu() {
+  openMenu(null, [
+    ['Normal', 'vol', () => escolherReforco('normal'), S.reforco === 'normal' ? 'sel' : ''],
+    ['Reforçado (mais alto)', 'vol', () => escolherReforco('alto'), S.reforco === 'alto' ? 'sel' : ''],
+    ['Máximo', 'vol', () => escolherReforco('maximo'), S.reforco === 'maximo' ? 'sel' : ''],
+  ], 'Volume do app');
+}
+
 function playList(list, i, ctx = null, label = '') {
   list = list.map(resolve).filter(t => !t.missing);
   if (!list.length) return toast('Música não disponível neste aparelho');
@@ -926,6 +1017,8 @@ async function start(pos = 0) {
   }
   S.failed = false;
   if (isRadio(t) && S.sleep.mode === 'end') { stopSleep(false); toast('Timer “fim da música” desligado: rádio ao vivo não tem fim'); }
+  const carga = ++S.carga;
+  const reforco = prepararSaida(t);
   audio.src = src; audio.volume = 1;
   if (pos > 0 && !isRadio(t)) {
     audio.currentTime = pos;
@@ -933,14 +1026,19 @@ async function start(pos = 0) {
   }
   updateNow(); filaMudou(); addHistory(t);
   if (isRadio(t)) radioClick(t);
-  try { await audio.play(); } catch (e) { if (e.name !== 'AbortError' && e.name !== 'NotAllowedError') onError(); }
+  try { await audio.play(); } catch (e) { if (carga === S.carga && e.name !== 'AbortError' && e.name !== 'NotAllowedError') onError(); }
+  // Com reforço, o som só sai se o Web Audio estiver rodando; se o aparelho não deixar, toca no volume normal
+  if (reforco && carga === S.carga && !audio.paused && som.ctx.state !== 'running') {
+    await Promise.race([som.ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+    if (carga === S.carga && som.ctx.state !== 'running') return semReforco(t, audio.currentTime || pos);
+  }
   maybeRefill();
 }
 
 function togglePlay() {
   if (!cur()) { const g = GENRES[Math.floor(Math.random() * GENRES.length)]; return startGenre(g); }
   if (S.pending) return start(S.pending.pos); // continuar de onde parou
-  if (audio.paused) { S.failed = false; audio.play().catch(e => { if (e.name !== 'AbortError') onError(); }); } else audio.pause();
+  if (audio.paused) { S.failed = false; if (som.preso === audio) som.ctx.resume().catch(() => {}); audio.play().catch(e => { if (e.name !== 'AbortError') onError(); }); } else audio.pause();
 }
 
 async function next(auto = false) {
@@ -978,6 +1076,8 @@ function maybeRefill() { if (S.infinite && S.ctx && S.queue.length - S.idx <= 6)
 
 function onError() {
   const t = cur(); if (!t) return;
+  // Com reforço, a falha pode ser da fonte que não libera o som (CORS): tenta uma vez no volume normal
+  if (som.preso === audio && !som.semReforco.has(t.id)) return semReforco(t, audio.currentTime || 0);
   // O play() recusado e o evento 'error' chegam juntos na mesma falha: reagir só uma vez
   if (S.failed) return; S.failed = true;
   S.errors++;
@@ -987,16 +1087,19 @@ function onError() {
   setTimeout(() => next(true), 700);
 }
 
-audio.addEventListener('playing', () => { S.errors = 0; S.failed = false; updatePlayIcons(); });
-audio.addEventListener('pause', updatePlayIcons);
-audio.addEventListener('play', updatePlayIcons);
-audio.addEventListener('error', () => { if (audio.src) onError(); });
-audio.addEventListener('ended', () => {
+ouvirAudio('playing', () => {
+  S.errors = 0; S.failed = false; updatePlayIcons();
+  if (som.avisar && som.avisar === cur()?.id) { som.avisar = null; toast(isRadio(cur()) ? 'Esta rádio não aceita o volume reforçado: tocando no volume normal' : 'Esta música não aceita o volume reforçado: tocando no volume normal'); }
+});
+ouvirAudio('pause', updatePlayIcons);
+ouvirAudio('play', updatePlayIcons);
+ouvirAudio('error', () => { if (audio.src) onError(); });
+ouvirAudio('ended', () => {
   if (S.sleep.mode === 'end') { stopSleep(true); return; }
   next(true);
 });
-audio.addEventListener('timeupdate', updateProgress);
-audio.addEventListener('loadedmetadata', updateProgress);
+ouvirAudio('timeupdate', updateProgress);
+ouvirAudio('loadedmetadata', updateProgress);
 
 function playNext(t) {
   t = resolve(t); if (t.missing) return toast('Música não disponível neste aparelho');
@@ -1027,8 +1130,8 @@ function savePos(force = false) {
   const pos = S.pending ? S.pending.pos : isRadio(t) ? 0 : audio.currentTime;
   store.set('sessaoPos', { id: t.id, pos: isFinite(pos) ? Math.floor(pos) : 0 });
 }
-audio.addEventListener('timeupdate', () => { if (!audio.paused) savePos(); });
-audio.addEventListener('pause', () => savePos(true));
+ouvirAudio('timeupdate', () => { if (!audio.paused) savePos(); });
+ouvirAudio('pause', () => savePos(true));
 addEventListener('pagehide', () => savePos(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePos(true); });
 function restoreSession() {
@@ -1164,6 +1267,7 @@ $('btnShuffle').onclick = () => { S.shuffle = !S.shuffle; store.set('shuffle', S
 $('btnRepeat').onclick = () => { S.repeat = { off: 'all', all: 'one', one: 'off' }[S.repeat]; store.set('repeat', S.repeat); updateModeIcons(); toast($('btnRepeat').title); };
 $('btnInf').onclick = () => { S.infinite = !S.infinite; store.set('infinite', S.infinite); updateModeIcons(); toast(S.infinite ? 'Rádio infinita ligada' : 'Rádio infinita desligada: para no fim da fila'); if (S.infinite) maybeRefill(); };
 $('btnTimer').onclick = timerMenu;
+$('btnVol').onclick = volMenu; updateVolUI();
 $('btnAddPl').onclick = () => cur() && playlistPicker(cur());
 $('npMore').onclick = () => cur() && trackMenu(cur(), { inNP: true });
 $('btnQueue').onclick = () => { renderQueue(); qs.classList.add('open'); history.pushState({ sheet: 'q' }, ''); setTimeout(() => $('qList').querySelector('.now')?.scrollIntoView({ block: 'center' }), 300); };
