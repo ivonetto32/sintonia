@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- CSP: o script do app é liberado pelo hash (sha256). Ao alterar o script do app, recalcule o hash (ver README.md). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fUDBDZFnaMiOpzV+YMOb4YFTJaPTay7KJC2bmnj75Z4=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-D/58aRJ0uO4zKkfeWyyn7orb/Ng6OFcOpP+3tYWAvxc=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Sintonia</title>
 <meta name="description" content="Músicas gratuitas por gênero, rádios ao vivo e as músicas do seu aparelho.">
@@ -182,8 +182,9 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 24px; marg
 .ctrls .playbtn { width: 70px; height: 70px; }
 .ctrls .playbtn svg { width: 36px; height: 36px; }
 .np-extra { display: flex; justify-content: space-around; }
-.np-extra .ib { flex-direction: column; width: auto; height: auto; padding: 6px 10px; border-radius: 12px; gap: 2px; font-size: 11px; font-weight: 650; display: flex; align-items: center; }
+.np-extra .ib { flex-direction: column; width: auto; height: auto; flex: 0 1 auto; min-width: 0; padding: 6px 3px; line-height: 1.25; text-align: center; justify-content: flex-start; border-radius: 12px; gap: 2px; font-size: 11px; font-weight: 650; display: flex; align-items: center; }
 .np-extra .ib.on { color: var(--accent); }
+@media (max-width: 350px) { .np-extra { margin: 0 -10px; } .np-extra .ib { font-size: 9.5px; padding: 6px 2px; } }
 .live-tag { display: inline-flex; align-items: center; gap: 6px; color: var(--live); font-weight: 750; font-size: 13px; }
 .live-tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--live); animation: pulse 1.4s infinite; }
 @keyframes pulse { 50% { opacity: .3; } }
@@ -207,6 +208,15 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 24px; marg
 #menu .item svg { color: var(--muted); }
 #menu .item.danger { color: var(--live); }
 #menu .item.sel, #menu .item.sel svg { color: var(--accent); }
+
+/* Equalizador (dentro do menu) */
+.eq { padding: 6px 10px 4px; }
+.eq .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.eq .presets button { padding: 9px 14px; border-radius: 99px; background: var(--panel-2); font-weight: 650; font-size: 14px; }
+.eq .presets button[aria-pressed=true] { background: var(--accent); color: var(--bg); }
+.eq label { display: grid; grid-template-columns: 62px 1fr 48px; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; font-size: 14px; }
+.eq output { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.eq p { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
 
 /* Diálogos */
 dialog { border: 1px solid var(--line); border-radius: 20px; background: var(--panel); color: var(--text); padding: 0; width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 40px); }
@@ -254,6 +264,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
   <symbol id="i-plnext" viewBox="0 0 24 24"><path d="M3 10h11v2H3zm0-4h11v2H3zm0 8h7v2H3zm14-1v-3h-2v3h-3v2h3v3h2v-3h3v-2z"/></symbol>
   <symbol id="i-vol" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></symbol>
+  <symbol id="i-eq" viewBox="0 0 24 24"><path d="M5 3h2v9H5zM5 18h2v3H5zM3 13h6v4H3zM11 3h2v3h-2zM11 12h2v9h-2zM9 7h6v4H9zM17 3h2v11h-2zM17 20h2v1h-2zM15 15h6v4h-6z"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12.34 2.02C6.59 1.82 2 6.42 2 12c0 5.52 4.48 10 10 10 3.71 0 6.93-2.02 8.66-5.02-7.51-.25-12.09-8.43-8.32-14.96z"/></symbol>
   <symbol id="i-history" viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18A3 3 0 1 0 19 17V8h3V6h-5z"/></symbol>
@@ -392,6 +403,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
       <button class="ib" id="btnAddPl"><svg><use href="#i-list"/></svg>Playlist</button>
       <button class="ib" id="btnTimer"><svg><use href="#i-moon"/></svg><span id="timerLbl">Timer</span></button>
       <button class="ib" id="btnVol" title="Volume do app" hidden><svg><use href="#i-vol"/></svg><span id="volLbl">Volume</span></button>
+      <button class="ib" id="btnEq" title="Equalizador" hidden><svg><use href="#i-eq"/></svg><span id="eqLbl">Equalizador</span></button>
       <button class="ib" id="btnInf" title="Rádio infinita"><svg><use href="#i-infinite"/></svg><span>Infinita</span></button>
     </div>
   </div>
@@ -472,6 +484,10 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
       <p>Se o som fica baixo no alto-falante ou numa caixa de som, toque em <b>Volume</b> em Tocando agora e escolha <b>Reforçado</b> ou <b>Máximo</b>. O app passa o som por um compressor, que sobe as partes mais baixas da música sem distorcer: fica mais alto com o mesmo volume do celular. Nos fones, <b>Normal</b> costuma bastar.</p>
       <p>Funciona nas músicas do Audius, do Internet Archive e do aparelho, e na maioria das rádios. A rádio que não permite toca no volume normal: aparece um aviso e o botão mostra <b>Sem reforço</b> enquanto ela toca. No iPhone a opção não aparece: o iOS para esse tipo de som com a tela bloqueada.</p>
     </details>
+    <details id="h-eq"><summary>Equalizador: graves, médios e agudos</summary>
+      <p>Em Tocando agora, toque em <b>Equalizador</b> e escolha <b>Mais graves</b>, <b>Mais agudos</b> ou <b>Voz</b> (deixa a fala mais clara, bom para rádio de notícias), ou ajuste você mesmo os graves, os médios e os agudos. A escolha fica guardada neste aparelho e vale para todas as músicas e rádios. Para voltar ao som original, escolha <b>Normal</b>.</p>
+      <p>Funciona junto com o <b>Volume</b> e tem os mesmos limites: algumas rádios não permitem e tocam no som normal (o botão mostra <b>Sem ajuste</b>), e no iPhone a opção não aparece.</p>
+    </details>
     <details id="h-minhas"><summary>Músicas do seu aparelho</summary>
       <ul>
         <li>Biblioteca › <b>Minhas músicas</b> › <b>+ Arquivos</b> (ou <b>+ Pasta</b> no computador). As músicas ficam guardadas no app, inclusive no celular.</li>
@@ -522,7 +538,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 
 <script>
 'use strict';
-const APP_VERSION = '1.4.1';
+const APP_VERSION = '1.5.0';
 const APP_NAME = 'Sintonia';
 
 /* ========== Catálogos ========== */
@@ -908,22 +924,37 @@ async function startGenre(g) {
   } catch (e) { console.warn(e); toast('Sem conexão com as fontes de música'); }
 }
 
-/* ========== Volume reforçado ========== */
+/* ========== Volume reforçado e equalizador ========== */
 // O navegador não toca acima do volume do aparelho. O reforço passa o som por um ganho, um compressor e um limitador (Web Audio):
 // fica mais alto sem distorcer (medido em músicas reais: de 3 a 9 dB a mais, picos abaixo do máximo).
 // Só funciona com fonte que libera o acesso ao som (CORS): Audius, Internet Archive, músicas do aparelho e a maioria das rádios.
 // A que não libera toca no volume normal, num elemento de áudio comum. No iPhone não aparece: o iOS para o Web Audio com a tela bloqueada.
-// Em Normal, nada disso é usado: o som sai como sempre saiu.
+// O equalizador usa o mesmo caminho, antes do reforço, com os mesmos limites.
+// Com os dois em Normal, nada disso é usado: o som sai como sempre saiu.
 const REFORCO_DB = { normal: 0, alto: 6, maximo: 12 };
 const REFORCO_NOME = { normal: 'Normal', alto: 'Reforçado', maximo: 'Máximo' };
 const AC = window.AudioContext || window.webkitAudioContext;
 const podeReforcar = !isIOS && !!AC;
 S.reforco = podeReforcar ? lido('reforco', Object.keys(REFORCO_DB), 'normal') : 'normal';
-const som = { ctx: null, fonte: null, preso: null, pre: null, semReforco: new Set(), avisar: null };
+// Equalizador: [graves, médios, agudos], em dB
+const EQ_MAX = 10;
+const EQ_FAIXAS = [['Graves', 'lowshelf', 200], ['Médios', 'peaking', 1500], ['Agudos', 'highshelf', 4000]];
+const EQ_PRONTOS = [['Normal', [0, 0, 0]], ['Mais graves', [6, 0, 0]], ['Mais agudos', [0, 0, 6]], ['Voz', [-6, 4, 1]]];
+const eqValido = v => Array.isArray(v) && v.length === EQ_FAIXAS.length && v.every(x => Number.isInteger(x) && Math.abs(x) <= EQ_MAX);
+const eqGuardado = store.get('eq', null);
+S.eq = podeReforcar && eqValido(eqGuardado) ? eqGuardado : [0, 0, 0];
+const eqLigado = () => S.eq.some(x => x !== 0);
+const eqNome = () => EQ_PRONTOS.find(([, v]) => v.every((x, i) => x === S.eq[i]))?.[0] || 'Meu ajuste';
+// semReforco: faixas que não aceitam passar pelo Web Audio (nem reforço nem equalizador); rota: por onde a fonte sai agora
+const som = { ctx: null, fonte: null, preso: null, rota: null, entrada: null, eq: [], pre: null, lim: null, semReforco: new Set(), avisar: null };
 const reforcoLigado = () => S.reforco !== 'normal';
+const efeitoLigado = () => reforcoLigado() || eqLigado();
 function montarGrafo() {
   if (som.ctx) return;
   const ctx = new AC({ latencyHint: 'playback' });
+  const entrada = ctx.createGain();
+  const eq = EQ_FAIXAS.map(([, tipo, hz]) => { const f = ctx.createBiquadFilter(); f.type = tipo; f.frequency.value = hz; if (tipo === 'peaking') f.Q.value = 0.7; return f; });
+  entrada.connect(eq[0]); eq[0].connect(eq[1]); eq[1].connect(eq[2]);
   const pre = ctx.createGain();
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.25;
@@ -931,13 +962,22 @@ function montarGrafo() {
   lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.1;
   const fim = ctx.createGain(); fim.gain.value = 10 ** (-1.2 / 20);
   pre.connect(comp).connect(lim).connect(fim).connect(ctx.destination);
-  Object.assign(som, { ctx, pre });
+  Object.assign(som, { ctx, entrada, eq, pre, lim });
 }
-// Liga a fonte ao reforço; em Normal, direto à saída (sem compressor), até a próxima faixa voltar ao elemento comum
+// Liga a fonte: equalizador e reforço; só equalizador (com o limitador, para não distorcer); ou, com os dois em Normal,
+// direto à saída, até a próxima faixa voltar ao elemento comum
 function ligarFonte() {
-  som.fonte.disconnect();
-  if (reforcoLigado()) { som.pre.gain.value = 10 ** (REFORCO_DB[S.reforco] / 20); som.fonte.connect(som.pre); }
-  else som.fonte.connect(som.ctx.destination);
+  // Abre espaço para o que o equalizador aumenta (metade; o resto o limitador segura), sem baixar demais o volume
+  som.entrada.gain.value = 10 ** (-Math.max(0, ...S.eq) / 2 / 20);
+  som.eq.forEach((f, i) => { f.gain.value = S.eq[i]; });
+  som.pre.gain.value = 10 ** (REFORCO_DB[S.reforco] / 20);
+  const rota = reforcoLigado() ? 'reforco' : eqLigado() ? 'eq' : 'direto';
+  if (rota === som.rota) return;
+  som.rota = rota;
+  const fim = som.eq[som.eq.length - 1];
+  som.fonte.disconnect(); fim.disconnect();
+  if (rota === 'direto') return som.fonte.connect(som.ctx.destination);
+  som.fonte.connect(som.entrada); fim.connect(rota === 'reforco' ? som.pre : som.lim);
 }
 // Troca o elemento de áudio por um novo, com os mesmos ouvintes (um elemento ligado ao Web Audio não volta a tocar direto)
 function trocarElemento() {
@@ -946,21 +986,21 @@ function trocarElemento() {
   ouvintes.forEach(([tipo, fn]) => { velho.removeEventListener(tipo, fn); novo.addEventListener(tipo, fn); });
   velho.replaceWith(novo); audio = novo;
   velho.removeAttribute('src'); velho.load();
-  if (som.preso === velho) { som.fonte.disconnect(); som.fonte = som.preso = null; }
+  if (som.preso === velho) { som.fonte.disconnect(); som.fonte = som.preso = som.rota = null; }
 }
-// Antes de carregar a faixa: elemento ligado ao reforço ou elemento comum. Devolve se a faixa vai com reforço
+// Antes de carregar a faixa: elemento ligado ao Web Audio ou elemento comum. Devolve se a faixa vai com reforço ou equalizador
 function prepararSaida(t) {
-  if (!podeReforcar || !reforcoLigado() || som.semReforco.has(t.id)) { if (som.preso === audio) trocarElemento(); return false; }
+  if (!podeReforcar || !efeitoLigado() || som.semReforco.has(t.id)) { if (som.preso === audio) trocarElemento(); return false; }
   try {
     montarGrafo();
-    if (som.preso !== audio) { som.fonte = som.ctx.createMediaElementSource(audio); som.preso = audio; }
+    if (som.preso !== audio) { som.fonte = som.ctx.createMediaElementSource(audio); som.preso = audio; som.rota = null; }
   } catch (e) { console.warn(e); som.semReforco.add(t.id); if (som.preso === audio) trocarElemento(); return false; }
   audio.crossOrigin = 'anonymous';
   ligarFonte();
   som.ctx.resume().catch(() => {});
   return true;
 }
-// A faixa não tocou com reforço (fonte sem CORS ou Web Audio parado): toca de novo no volume normal
+// A faixa não tocou com reforço ou equalizador (fonte sem CORS ou Web Audio parado): toca de novo no som normal
 function semReforco(t, pos) {
   som.semReforco.add(t.id); som.avisar = t.id;
   return start(isRadio(t) ? 0 : pos);
@@ -968,15 +1008,26 @@ function semReforco(t, pos) {
 function escolherReforco(n) {
   S.reforco = n; store.set('reforco', n); updateVolUI();
   toast(n === 'normal' ? 'Volume normal' : `Volume ${REFORCO_NOME[n].toLowerCase()}`);
+  aplicarSom();
+}
+// O reforço ou o equalizador mudou: vale já para a faixa atual
+function aplicarSom() {
   const t = cur(); if (!t || S.pending) return;
   if (som.preso === audio) return ligarFonte();
-  if (!reforcoLigado() || som.semReforco.has(t.id) || !audio.src) return;
-  // A faixa atual tocava sem reforço: carrega de novo ligada ao reforço, do mesmo ponto (pausada, espera o ▶)
+  if (!efeitoLigado() || som.semReforco.has(t.id) || !audio.src) return;
+  // A faixa atual tocava no elemento comum: carrega de novo ligada ao Web Audio, do mesmo ponto (pausada, espera o ▶)
   const pos = isRadio(t) ? 0 : audio.currentTime || 0;
   if (audio.paused) { S.pending = { pos }; updateProgress(); } else start(pos);
 }
-// A faixa atual não aceitou o reforço e toca no volume normal (o botão diz isso, em vez do nível escolhido)
-const tocaSemReforco = () => reforcoLigado() && !!cur() && som.semReforco.has(cur().id);
+// A faixa atual não aceita passar pelo Web Audio e toca no som normal (os botões dizem isso, em vez da escolha)
+const naoAceita = () => !!cur() && som.semReforco.has(cur().id);
+const tocaSemReforco = () => reforcoLigado() && naoAceita();
+const tocaSemEq = () => eqLigado() && naoAceita();
+const estaFaixa = () => isRadio(cur()) ? 'Esta rádio' : 'Esta música';
+function avisoSemEfeito() {
+  return `${estaFaixa()} não aceita ` + (!eqLigado() ? 'o volume reforçado: tocando no volume normal'
+    : reforcoLigado() ? 'o volume reforçado nem o equalizador: tocando no som normal' : 'o equalizador: tocando no som normal');
+}
 function updateVolUI() {
   const sem = tocaSemReforco();
   $('btnVol').hidden = !podeReforcar;
@@ -985,12 +1036,43 @@ function updateVolUI() {
 }
 function volMenu() {
   const titulo = !tocaSemReforco() ? 'Volume do app'
-    : `${isRadio(cur()) ? 'Esta rádio não aceita' : 'Esta música não aceita'} o volume reforçado e toca no volume normal. O nível escolhido vale para as outras.`;
+    : `${estaFaixa()} não aceita o volume reforçado e toca no volume normal. O nível escolhido vale para as outras.`;
   openMenu(null, [
     ['Normal', 'vol', () => escolherReforco('normal'), S.reforco === 'normal' ? 'sel' : ''],
     ['Reforçado (mais alto)', 'vol', () => escolherReforco('alto'), S.reforco === 'alto' ? 'sel' : ''],
     ['Máximo', 'vol', () => escolherReforco('maximo'), S.reforco === 'maximo' ? 'sel' : ''],
   ], titulo);
+}
+
+function updateEqUI() {
+  const sem = tocaSemEq(), nome = eqNome();
+  $('btnEq').hidden = !podeReforcar;
+  $('btnEq').classList.toggle('on', eqLigado() && !sem);
+  $('eqLbl').textContent = sem ? 'Sem ajuste' : eqLigado() ? nome : 'Equalizador';
+  if (!$('eqBox')) return;
+  $('eqAviso').hidden = !sem;
+  $('eqAviso').textContent = sem ? `${estaFaixa()} não aceita o equalizador e toca no som normal. O ajuste vale para as outras.` : '';
+  $('eqBox').querySelectorAll('[data-eqp]').forEach(b => b.setAttribute('aria-pressed', EQ_PRONTOS[+b.dataset.eqp][0] === nome));
+  $('eqBox').querySelectorAll('[data-eqf]').forEach(el => {
+    const v = S.eq[+el.dataset.eqf], txt = `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)} dB`;
+    el.value = v; el.setAttribute('aria-valuetext', txt); el.nextElementSibling.textContent = txt;
+  });
+}
+// Arrastando, o som muda na hora se a faixa já passa pelo Web Audio; ao soltar, grava e, se preciso, carrega a faixa de novo
+function mudarEq(v, soltou) {
+  S.eq = v; updateEqUI();
+  if (soltou) { store.set('eq', v); aplicarSom(); } else if (som.preso === audio) ligarFonte();
+}
+function eqMenu() {
+  openMenu(null, [], 'Equalizador');
+  $('menuBox').insertAdjacentHTML('beforeend', `<div class="eq" id="eqBox"><p id="eqAviso" hidden></p>
+    <div class="presets">${EQ_PRONTOS.map(([n], i) => `<button data-eqp="${i}">${n}</button>`).join('')}</div>
+    ${EQ_FAIXAS.map(([n], i) => `<label>${n}<input type="range" min="${-EQ_MAX}" max="${EQ_MAX}" step="1" data-eqf="${i}"><output></output></label>`).join('')}</div>`);
+  const box = $('eqBox'), lerFaixas = () => [...box.querySelectorAll('[data-eqf]')].map(el => +el.value);
+  box.onclick = e => { const b = e.target.closest('[data-eqp]'); if (b) mudarEq(EQ_PRONTOS[+b.dataset.eqp][1].slice(), true); };
+  box.oninput = () => mudarEq(lerFaixas(), false);
+  box.onchange = () => mudarEq(lerFaixas(), true);
+  updateEqUI();
 }
 
 function playList(list, i, ctx = null, label = '') {
@@ -1032,7 +1114,7 @@ async function start(pos = 0) {
   updateNow(); filaMudou(); addHistory(t);
   if (isRadio(t)) radioClick(t);
   try { await audio.play(); } catch (e) { if (carga === S.carga && e.name !== 'AbortError' && e.name !== 'NotAllowedError') onError(); }
-  // Com reforço, o som só sai se o Web Audio estiver rodando; se o aparelho não deixar, toca no volume normal
+  // Com reforço ou equalizador, o som só sai se o Web Audio estiver rodando; se o aparelho não deixar, toca no som normal
   if (reforco && carga === S.carga && !audio.paused && som.ctx.state !== 'running') {
     await Promise.race([som.ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
     if (carga === S.carga && som.ctx.state !== 'running') return semReforco(t, audio.currentTime || pos);
@@ -1081,7 +1163,7 @@ function maybeRefill() { if (S.infinite && S.ctx && S.queue.length - S.idx <= 6)
 
 function onError() {
   const t = cur(); if (!t) return;
-  // Com reforço, a falha pode ser da fonte que não libera o som (CORS): tenta uma vez no volume normal
+  // Com reforço ou equalizador, a falha pode ser da fonte que não libera o som (CORS): tenta uma vez no som normal
   if (som.preso === audio && !som.semReforco.has(t.id)) return semReforco(t, audio.currentTime || 0);
   // O play() recusado e o evento 'error' chegam juntos na mesma falha: reagir só uma vez
   if (S.failed) return; S.failed = true;
@@ -1094,7 +1176,7 @@ function onError() {
 
 ouvirAudio('playing', () => {
   S.errors = 0; S.failed = false; updatePlayIcons();
-  if (som.avisar && som.avisar === cur()?.id) { som.avisar = null; toast(isRadio(cur()) ? 'Esta rádio não aceita o volume reforçado: tocando no volume normal' : 'Esta música não aceita o volume reforçado: tocando no volume normal'); }
+  if (som.avisar && som.avisar === cur()?.id) { som.avisar = null; if (efeitoLigado()) toast(avisoSemEfeito()); }
 });
 ouvirAudio('pause', updatePlayIcons);
 ouvirAudio('play', updatePlayIcons);
@@ -1219,7 +1301,7 @@ function updateNow() {
   $('npCtx').textContent = S.ctxLabel || (isRadio(t) ? 'Rádio ao vivo' : 'Tocando agora');
   const live = isRadio(t);
   $('npSeekBox').hidden = live; $('npLiveBox').hidden = !live;
-  refreshFavIcons(); updatePlayIcons(); updateModeIcons(); updateProgress(); updateVolUI();
+  refreshFavIcons(); updatePlayIcons(); updateModeIcons(); updateProgress(); updateVolUI(); updateEqUI();
   document.title = `${t.title} · Sintonia`;
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: S.ctxLabel || t.source || 'Sintonia', artwork: t.art ? [{ src: t.art, sizes: '480x480' }] : [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
@@ -1273,6 +1355,7 @@ $('btnRepeat').onclick = () => { S.repeat = { off: 'all', all: 'one', one: 'off'
 $('btnInf').onclick = () => { S.infinite = !S.infinite; store.set('infinite', S.infinite); updateModeIcons(); toast(S.infinite ? 'Rádio infinita ligada' : 'Rádio infinita desligada: para no fim da fila'); if (S.infinite) maybeRefill(); };
 $('btnTimer').onclick = timerMenu;
 $('btnVol').onclick = volMenu; updateVolUI();
+$('btnEq').onclick = eqMenu; updateEqUI();
 $('btnAddPl').onclick = () => cur() && playlistPicker(cur());
 $('npMore').onclick = () => cur() && trackMenu(cur(), { inNP: true });
 $('btnQueue').onclick = () => { renderQueue(); qs.classList.add('open'); history.pushState({ sheet: 'q' }, ''); setTimeout(() => $('qList').querySelector('.now')?.scrollIntoView({ block: 'center' }), 300); };

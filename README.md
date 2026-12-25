@@ -10,7 +10,7 @@ App (PWA) de músicas gratuitas por gênero (Audius e Internet Archive), rádios
 
 1. Altere o `index.html`.
 2. Na pasta do repositório, rode `node ferramentas/versao.js 1.3.3` (com o número da versão nova). O script troca `APP_VERSION` no `index.html` e `VERSAO` no `sw.js` (para os aparelhos trocarem a cópia guardada), recalcula o hash da CSP (sem ele, o app abre em branco) e confere que o endereço da biblioteca `jsmediatags` é o mesmo na CSP, no app e no `sw.js`. Sem número, ele só recalcula o hash.
-3. Confira com o teste comparativo: `node tests/comparativo.js index-antigo.html antes.json` e `node tests/comparativo.js index.html depois.json` (precisa do Playwright com Chromium; as fontes são simuladas). As diferenças entre `antes.json` e `depois.json` devem ser só as que a mudança pretendia.
+3. Confira com o teste comparativo: `node tests/comparativo.js index-antigo.html antes.json` e `node tests/comparativo.js index.html depois.json` (precisa do Playwright com Chromium; as fontes são simuladas). As diferenças entre `antes.json` e `depois.json` devem ser só as que a mudança pretendia. Se mexeu no som (Volume ou Equalizador), rode também `node tests/equalizador.js`.
 
 ## Segurança
 

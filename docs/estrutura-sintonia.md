@@ -72,3 +72,8 @@ Teste comparativo (`tests/comparativo.js`): roda o mesmo roteiro em duas versõe
 20/12/2026 — o usuário não notou diferença numa rádio ao vivo, versão 1.4.1.
 - Conferido com 16 rádios brasileiras populares: nas que abriram, o reforço liga e sobe o som (3,5 a 7 dB nas gravações). Causa provável: a rádio dele não libera o som (CORS), toca no volume normal, e o botão continuava escrito "Reforçado".
 - Agora o botão mostra **Sem reforço** enquanto toca uma faixa que não aceitou o reforço, e o menu explica. Teste do reforço e teste comparativo (12 cenários iguais à 1.4.0).
+
+25/12/2026 — pedido do usuário: equalizador, versão 1.5.0.
+- Novo botão **Equalizador** em Tocando agora: Normal, Mais graves, Mais agudos, Voz e ajuste manual de graves (200 Hz), médios (1500 Hz) e agudos (4000 Hz), de −10 a +10 dB. A escolha fica em `sintonia.eq` (conferida ao ler) e não entra no backup, como o Volume.
+- Usa o mesmo caminho do volume reforçado (Web Audio), antes do ganho; sem reforço, passa só pelo limitador. Mesmos limites: fonte sem CORS toca no som normal, com aviso e o botão em **Sem ajuste**; no iPhone não aparece. Com os dois em Normal, nada muda (elemento comum).
+- Testes: `tests/equalizador.js` (nível medido em cada faixa, pico abaixo do máximo, rádio sem CORS, valor guardado, iPhone, botões em 320, 360 e 412 px); comparativo com os 12 cenários iguais à 1.4.1. Falta ouvir no celular.
