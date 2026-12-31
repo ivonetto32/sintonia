@@ -4,7 +4,7 @@ App (PWA) de músicas gratuitas por gênero (Audius e Internet Archive), rádios
 
 ## Arquivos publicados
 
-`index.html`, `sintonia.webmanifest`, `sw.js` e os ícones `.png`, todos na raiz.
+`index.html`, `sintonia.webmanifest`, `sw.js`, a fonte `figtree.woff2` (Figtree, licença OFL) e os ícones `.png`, todos na raiz.
 
 ## Publicar uma versão nova
 

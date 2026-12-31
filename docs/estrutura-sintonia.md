@@ -77,3 +77,9 @@ Teste comparativo (`tests/comparativo.js`): roda o mesmo roteiro em duas versõe
 - Novo botão **Equalizador** em Tocando agora: Normal, Mais graves, Mais agudos, Voz e ajuste manual de graves (200 Hz), médios (1500 Hz) e agudos (4000 Hz), de −10 a +10 dB. A escolha fica em `sintonia.eq` (conferida ao ler) e não entra no backup, como o Volume.
 - Usa o mesmo caminho do volume reforçado (Web Audio), antes do ganho; sem reforço, passa só pelo limitador. Mesmos limites: fonte sem CORS toca no som normal, com aviso e o botão em **Sem ajuste**; no iPhone não aparece. Com os dois em Normal, nada muda (elemento comum).
 - Testes: `tests/equalizador.js` (nível medido em cada faixa, pico abaixo do máximo, rádio sem CORS, valor guardado, iPhone, botões em 320, 360 e 412 px); comparativo com os 12 cenários iguais à 1.4.1. Falta ouvir no celular.
+
+31/12/2026 — pedido do usuário: melhorar o visual, versão 1.6.0. Só aparência.
+- Mostrador de rádio: topo laranja (a cor do ícone) com escala e um ponteiro que corre até a aba escolhida (`body[data-aba]`, em `setTab`); cada gênero é uma estação, com a sua escala; a posição da música (`#npSeek`) usa a mesma escala, com o ponteiro para arrastar.
+- `--accent` é cor de fundo e `--accent-t`, de texto: o laranja claro sobre branco não dava leitura. Letras de 13 px ou mais, toques de 44 px. Fonte Figtree no próprio site (`figtree.woff2`, guardada pelo `sw.js`).
+- Com Tocando agora ou a Fila abertas, os avisos aparecem no alto, sem cobrir os botões. Em tela de até 380 px, os seis botões de baixo ficam em duas fileiras.
+- Testes: comparativo com os 12 cenários e `tests/equalizador.js`; telas conferidas em 340, 390 e 1200 px, claro e escuro (contraste, letra e corte de texto).
