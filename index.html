@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- CSP: o script do app é liberado pelo hash (sha256). Ao alterar o script do app, recalcule o hash (ver README.md). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vPvE3zW2Xq2shjxV7+YtXfvpVPuk5uaTwykSGLgaolY=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Iugb3w2qoVDHeW/+zK/tu0ISRsBvlrvA6kDsn7kd/fA=' https://cdn.jsdelivr.net/npm/jsmediatags@3.9.7/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Sintonia</title>
 <meta name="description" content="Músicas gratuitas por gênero, rádios ao vivo e as músicas do seu aparelho.">
@@ -1115,7 +1115,7 @@ function playList(list, i, ctx = null, label = '') {
   start();
 }
 // Toca t junto com os itens do mesmo tipo da lista: rádios com rádios, músicas com músicas
-function playSameKind(list, t, label = '') {
+function playSameKindX(list, t, label = '') {
   const same = list.filter(x => isRadio(x) === isRadio(t));
   playList(same, same.indexOf(t), null, label);
 }
