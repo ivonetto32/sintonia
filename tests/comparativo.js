@@ -1,11 +1,12 @@
-/* Teste comparativo do Sintonia: roda o mesmo roteiro em duas versões do index.html e grava o que aconteceu,
-   para conferir que uma mudança só alterou o que devia. Uso, na pasta do repositório:
-     node tests/comparativo.js arquivo.html saida.json
-   Rode no index.html antigo e no novo e compare as saídas (cmp). Precisa do Playwright com Chromium.
+/* Teste do Sintonia. Na pasta do repositório (precisa do Playwright com Chromium):
+     node tests/comparativo.js                         confere o index.html e termina com erro se algo quebrou
+     node tests/comparativo.js arquivo.html saida.json também grava o que aconteceu, para comparar duas versões (cmp)
+                                                       e ver se a mudança só alterou o que devia
+   O que reprova está em "Conferência", no fim. Mudança de propósito que altere uma delas: ajustar a conferência.
    Audius, Internet Archive e Radio Browser são simulados, com dados fictícios; nada sai para a internet. */
 "use strict";
 const {chromium}=require("playwright");const http=require("http"),fs=require("fs"),path=require("path"),zlib=require("zlib");
-const RAIZ=path.resolve(__dirname,".."),ARQ=path.resolve(process.argv[2]),SAIDA=process.argv[3],PORTA=8792;
+const RAIZ=path.resolve(__dirname,".."),ARQ=path.resolve(process.argv[2]||path.join(RAIZ,"index.html")),SAIDA=process.argv[3],PORTA=8792;
 const TIPOS={".html":"text/html",".js":"text/javascript",".webmanifest":"application/manifest+json",".png":"image/png",".json":"application/json"};
 /* Áudio de 2 min em silêncio (WAV: a música não acaba durante o teste) e imagem de 1 ponto (PNG) */
 function wav(){const n=8000*120,b=Buffer.alloc(44+n);b.write("RIFF",0);b.writeUInt32LE(36+n,4);b.write("WAVEfmt ",8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(8000,24);b.writeUInt32LE(8000,28);b.writeUInt16LE(1,32);b.writeUInt16LE(8,34);b.write("data",36);b.writeUInt32LE(n,40);b.fill(128,44);return b}
@@ -34,7 +35,7 @@ async function rotas(ctx){await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,async r
 const limpa=x=>JSON.parse(JSON.stringify(x).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g,"<hora>").replace(/"(at|ts|t|when|added|played)":\d{12,}/g,"\"$1\":0"));
 (async()=>{
   await new Promise(r=>srv.listen(PORTA,"127.0.0.1",r));const b=await chromium.launch();const res={};
-  async function abrir(nome,guardado){const ctx=await b.newContext({serviceWorkers:"block",acceptDownloads:true});await rotas(ctx);const p=await ctx.newPage();const erros=[];
+  async function abrir(nome,guardado,sw="block"){const ctx=await b.newContext({serviceWorkers:sw,acceptDownloads:true});await rotas(ctx);const p=await ctx.newPage();const erros=[];
     if(guardado)await p.addInitScript(g=>{for(const [k,v] of Object.entries(g))localStorage.setItem("sintonia."+k,JSON.stringify(v))},guardado);
     p.on("pageerror",e=>erros.push(String(e.message)));p.on("console",m=>{if(m.type()==="error"&&!/Failed to load resource|NotSupportedError|play\(\)/.test(m.text()))erros.push(m.text())});
     await p.addInitScript(()=>{let s=7;Math.random=()=>{s=(s*16807)%2147483647;return s/2147483647};const D=Date,fixo=new D("2026-12-12T12:00:00").getTime();let passo=0;
@@ -107,6 +108,32 @@ const limpa=x=>JSON.parse(JSON.stringify(x).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g,
     await p.click('#tabs [data-tab="radios"]');await ocioso(p);await p.click('#rList li >> nth=2 >> [data-act="play"]');await fecha();await p.click('#rList li >> nth=3 >> [data-act="play"]');await fecha();
     await p.click('#tabs [data-tab="inicio"]');await p.evaluate(()=>renderHome());await ocioso(p);await p.click('#recent [data-tile] >> nth=1');await fecha();x.r.inicio=await fila();
     await p.click('#tabs [data-tab="bib"]');await p.evaluate(()=>bibGo("historico"));await ocioso(p);await p.click('#histList li >> nth=1 >> [data-act="play"]').catch(e=>{});await fecha();x.r.historico=await fila();await fim(x)}
-  fs.writeFileSync(SAIDA,JSON.stringify(res,null,1));await b.close();srv.close();
-  for(const [k,v] of Object.entries(res))console.log(k,"erros:",v.erros.length,v.erros.slice(0,2).join(" | ").slice(0,300));
-})();
+  /* 13. Abre de novo sem internet, com a cópia guardada pelo sw.js */
+  {const x=await abrir("semInternet",undefined,"allow");const p=x.p;
+    x.r.guardou=await p.evaluate(()=>Promise.race([navigator.serviceWorker.ready.then(()=>true),new Promise(r=>setTimeout(()=>r(false),10000))]));
+    await x.ctx.setOffline(true);x.r.abriu=await p.reload({timeout:10000}).then(()=>p.waitForFunction(()=>document.querySelectorAll("#genreGrid .gcard").length>0,null,{timeout:10000})).then(()=>true,()=>false);
+    if(x.r.abriu)await fim(x);else await x.ctx.close()}
+  if(SAIDA)fs.writeFileSync(SAIDA,JSON.stringify(res,null,1));
+
+  /* Conferência: o que tem de valer em qualquer versão. Cada linha falha sozinha, sem parar as outras. */
+  let falhas=0,certas=0;
+  const confere=(nome,f)=>{let v=false,e="";try{v=f()}catch(x){e=" ("+x.message+")"}if(v){certas++}else{falhas++;console.log("FALHOU  "+nome+e)}};
+  const R=res,semErro=(k,v)=>confere(k+": sem erro de JavaScript "+v.erros.slice(0,2).join(" | ").slice(0,300),()=>!v.erros.length);
+  for(const [k,v] of Object.entries(R))semErro(k,v);
+  confere("abre: a Início mostra os gêneros",()=>/Rock/.test(R.abre.inicio)&&/Jazz/.test(R.abre.inicio));
+  confere("gênero: toca uma música e enche a fila",()=>R.genero.tocando[0]&&R.genero.mini.includes(R.genero.tocando[0])&&R.genero.estado.fila.length>=12);
+  confere("gênero: favorito e histórico gravados",()=>R.genero.estado.gravado["sintonia.favs"].length===1&&R.genero.estado.gravado["sintonia.hist"].length===1);
+  confere("busca: mostra os resultados das duas fontes",()=>/Artista Exemplo/.test(R.busca.resultado)&&/Internet Archive/.test(R.busca.resultado));
+  confere("rádios: lista e toca a primeira, com as outras na fila",()=>/Rádio Exemplo 8/.test(R.radios.lista)&&/Rádio Exemplo 1/.test(R.radios.mini)&&R.radios.estado.fila.length===8);
+  confere("backup: baixa com o favorito e restaura",()=>R.backup.backup.app==="sintonia"&&R.backup.backup.favs.length===1&&R.backup.estado.favs.length===1);
+  confere("backup: recusa arquivo de outro app",()=>/não é do Sintonia/.test(R.backup.toast2));
+  confere("rádio infinita: segue quando a fila acaba",()=>R.fimDaFila.resultado.cresceu&&R.fimDaFila.resultado.posicao===1&&!R.fimDaFila.resultado.parou);
+  confere("rádio infinita: nada do gênero antigo na fila do novo",()=>R.trocaGenero.resultado.doPrimeiro===0&&R.trocaGenero.resultado.doSegundo>0);
+  confere("busca: respeita a troca de fonte",()=>R.buscaFonte.doArchive===0&&/Artista Exemplo/.test(R.buscaFonte.resultado));
+  confere("fila: arrastar tira a música arrastada",()=>R.arrastar.resultado.saiuAArrastada);
+  confere("valores guardados estranhos não quebram",()=>R.guardados.resultado.antes.repeat==="off"&&R.guardados.resultado.antes.src==="all"&&R.guardados.resultado.depois==="all");
+  confere("sem espaço: só avisos de falha, e a música continua na lista",()=>R.semEspaco.avisos.length===4&&R.semEspaco.avisos.every(t=>/^Não foi possível/.test(t))&&R.semEspaco.locais.length===1);
+  confere("rádios: tocam com as outras da Busca, da Início e do Histórico",()=>["busca","inicio","historico"].every(k=>R.radiosListas[k].fila.length>1&&R.radiosListas[k].fila.every(id=>id.startsWith("rb:"))));
+  confere("sem internet: a cópia guardada abre",()=>R.semInternet.guardou&&R.semInternet.abriu);
+  await b.close();srv.close();console.log(`${certas} ok, ${falhas} falha(s)`);process.exit(falhas?1:0);
+})().catch(e=>{console.error(e);process.exit(1)});
